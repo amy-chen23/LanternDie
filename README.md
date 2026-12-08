@@ -52,11 +52,13 @@ retry action if loading fails. The total uses
 applied separately if it is not already installed. Private post details and
 sign-in emails are not exposed on member profiles.
 
-My Profile's **Friends & requests** opens the friends list, incoming requests,
-and sent requests. On another member's profile, choose **Add friend**. Recipients
-can accept or decline from My Profile or the sender's profile; senders can cancel
-a pending request, and either member can remove an accepted friendship. Use
-**Refresh friends & requests** to check for new requests while the panel is open.
+My Profile shows a centered friend count beneath the display name. Tap it to
+open the current-friends popup, visit a friend's profile, or remove a friend.
+Incoming requests appear below the count with check/X controls to accept or
+decline. An exclamation badge on the My Profile tab indicates pending incoming
+requests. Counts, cards and the badge update after a confirmed response; the app
+also checks for changes every five minutes while active and when returning to it.
+On another member's profile, choose **Add friend** or cancel a sent request.
 Apply only `supabase/migrations/20261120000000_friendships.sql` in the existing
 Supabase project's SQL Editor before testing this feature. Requests and friends
 lists are visible only to their participants. Friendship does not grant access

@@ -1,3 +1,4 @@
+import { ProfileLink } from './ProfileLink';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../lib/typography';
@@ -97,7 +98,7 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
   const currentResultsReport = reports.find(report => report.id === resultsReport?.id) ?? resultsReport;
 
   return <Modal visible animationType="slide" onRequestClose={close}>
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView testID={`member-profile-${author.user_id}`} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable accessibilityRole="button" accessibilityLabel={backLabel} disabled={voting} onPress={close} style={styles.button}>
           <Text style={styles.buttonText}>{backLabel}</Text>
@@ -121,13 +122,13 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
           {voteError ? <Text accessibilityRole="alert" style={styles.voteError}>{voteError}</Text> : null}
           <View testID="profile-sightings-grid" onLayout={event => setFeedWidth(event.nativeEvent.layout.width)} style={styles.grid}>
             {reports.map(report => <View key={report.id} testID={`profile-sighting-${report.id}`} style={[styles.card, { width: cardWidth }]}>
-              <View style={styles.authorRow}>
+              <ProfileLink member={{ user_id: author.user_id, author_name: profile.name, author_photo_url: profile.photo }} style={styles.authorRow}>
                 <View style={styles.smallAvatar}>
                   {profile.photo && profile.photo !== failedPhoto ? <Image source={{ uri: profile.photo }} style={styles.smallAvatarImage}
                     onError={() => setFailedPhoto(profile.photo)} /> : <Text style={styles.smallInitial}>{profile.name.trim().slice(0, 1).toUpperCase() || '?'}</Text>}
                 </View>
                 <Text numberOfLines={1} style={styles.authorName}>{profile.name}</Text>
-              </View>
+              </ProfileLink>
               <SightingBody report={report} userId={viewerId} inlineVotes={availableCardWidth >= 316} onOpenPhoto={() => setResultsReport(report)}
                 votes={<ReportVoteControls report={report} disabled={voting} onVote={(item, value) => void vote(item, value)} />} />
             </View>)}

@@ -30,6 +30,19 @@ migration remains unapplied; report images are not dependent on it.
 
 ## Migration history
 
+### Profile links from rankings
+
+Migration `20261208000000_member_leaderboard.sql` was applied to the linked
+LanternDie database on December 8, 2026, in one transaction with its migration
+history record. A separate post-commit check confirmed authenticated execution,
+denied anonymous execution, and preservation of the legacy RPC. It adds the
+authenticated-only `get_member_leaderboard`
+RPC with member IDs alongside names and historical kill totals. The existing
+`get_raw_upload_leaderboard` RPC remains available for older clients; ranking
+periods and scoring stay the same. Names alone must never be used to resolve a
+profile because multiple members can share a display name. Apply this migration
+separately rather than bulk-pushing the prototype migration history.
+
 ### Post comments
 
 Install `migrations/20261121000000_post_comments.sql` separately in the SQL Editor.
@@ -58,9 +71,11 @@ Authenticated callers may insert only their own sender ID, cannot write status,
 and may read/delete only relationships in which they participate. Deleting a row
 cancels, declines, or removes that relationship. Self/duplicate/reverse requests
 are prohibited. Participants can read each other's display names and avatars;
-private reports keep their existing policies. No email or notification service
-is required; requests refresh when My Profile's friends panel opens or its
-refresh button is pressed.
+private reports keep their existing policies. No email or push-notification
+service is required. The app polls every five minutes while active and refreshes
+on returning to the app or opening My Profile. Incoming requests control the
+navbar exclamation badge. Confirmed responses update the inline cards, accepted
+friend count and popup together. Failed responses retain the request for retry.
 
 `tests/friendships-access.sql` exercises identity impersonation, self/duplicate
 requests, forbidden acceptance, third-party access, accepted friendships, profile

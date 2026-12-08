@@ -1,3 +1,4 @@
+import { ProfileLink } from './ProfileLink';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -105,7 +106,9 @@ export function PostComments({ reportId, userId, canComment }: {
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         {!loading && !error && !rows.length ? <Text style={styles.note}>No comments yet.</Text> : null}
         {rows.map(comment => <View key={comment.id} testID={`comment-${comment.id}`} style={styles.comment}>
-          <Text style={styles.name}>{comment.author_name}</Text>
+          <ProfileLink member={{ user_id: comment.author_id, author_name: comment.author_name, author_photo_url: null }} style={styles.authorLink}>
+            <Text style={styles.name}>{comment.author_name}</Text>
+          </ProfileLink>
           <Text style={styles.note}>{new Date(comment.created_at).toLocaleString()}</Text>
           <Text style={styles.body}>{comment.body}</Text>
           {comment.author_id === userId ? <Pressable accessibilityRole="button" accessibilityLabel="Delete comment" disabled={busy || loading}
@@ -137,6 +140,7 @@ const styles = StyleSheet.create({
   thread: { borderTopWidth: 1, borderTopColor: '#E2E2E2', paddingTop: 12, gap: 12 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   comment: { gap: 6, borderBottomWidth: 1, borderBottomColor: '#E2E2E2', paddingBottom: 8 },
+  authorLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   name: { color: '#111111', fontSize: 13, fontWeight: '700' },
   body: { color: '#111111', fontSize: 14, lineHeight: 20, flexShrink: 1 },
   note: { color: '#696969', fontSize: 11 },

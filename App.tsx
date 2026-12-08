@@ -48,12 +48,14 @@ import { ReportIdentification, IdentificationResultsModal } from './components/R
 import { PageHeader } from './components/PageHeader';
 import { MemberProfile } from './components/MemberProfile';
 import { FieldPoints } from './components/FieldPoints';
-import { FriendsPanel } from './components/Friends';
+import { ProfileFriends } from './components/Friends';
 import { LocationMap } from './components/LocationMap';
 import { DeviceMap } from './components/DeviceMap';
 import { useDeviceLocation } from './hooks/useDeviceLocation';
+import { useFriendships, FriendshipRefreshContext, type FriendshipState } from './hooks/useFriendships';
 import type { MemberIdentity } from './lib/friends';
 import { SightingBody, ReportVoteControls } from './components/SightingTile';
+import { ProfileLink, ProfileNavigationContext } from './components/ProfileLink';
 import { UploadSuccessModal } from './components/UploadSuccessModal';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -75,14 +77,14 @@ type SightingsView = 'explore' | 'mine';
 type AuthMode = 'sign-in' | 'sign-up';
 const previewLeaderboardRankings: Record<LeaderboardPeriod, LeaderboardEntry[]> = {
   weekly: [
-    { name: 'Maya Chen', initials: 'MC', verifiedKills: 12, avatarUrl: null },
-    { name: 'Jordan Lee', initials: 'JL', verifiedKills: 9, avatarUrl: null },
-    { name: 'Sam Rivera', initials: 'SR', verifiedKills: 7, avatarUrl: null },
+    { userId: null, name: 'Maya Chen', initials: 'MC', verifiedKills: 12, avatarUrl: null },
+    { userId: null, name: 'Jordan Lee', initials: 'JL', verifiedKills: 9, avatarUrl: null },
+    { userId: null, name: 'Sam Rivera', initials: 'SR', verifiedKills: 7, avatarUrl: null },
   ],
   monthly: [
-    { name: 'Jordan Lee', initials: 'JL', verifiedKills: 38, avatarUrl: null },
-    { name: 'Maya Chen', initials: 'MC', verifiedKills: 31, avatarUrl: null },
-    { name: 'Avery Patel', initials: 'AP', verifiedKills: 24, avatarUrl: null },
+    { userId: null, name: 'Jordan Lee', initials: 'JL', verifiedKills: 38, avatarUrl: null },
+    { userId: null, name: 'Maya Chen', initials: 'MC', verifiedKills: 31, avatarUrl: null },
+    { userId: null, name: 'Avery Patel', initials: 'AP', verifiedKills: 24, avatarUrl: null },
   ],
 };
 
@@ -121,10 +123,22 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [loadingSession, setLoadingSession] = useState(Boolean(supabase));
+  const friendships = useFriendships(session?.user.id ?? null);
   const [screen, setScreen] = useState<Screen>('community');
+  useEffect(() => { if (screen === 'profile') void friendships.refresh(); }, [screen, friendships.refresh]);
   const deviceLocation = useDeviceLocation(screen === 'map');
-  const [memberProfile, setMemberProfile] = useState<MemberIdentity | null>(null);
-  useEffect(() => { setMemberProfile(null); }, [session?.user.id, screen]);
+  const [profileHistory, setProfileHistory] = useState<MemberIdentity[]>([]);
+  const memberProfile = profileHistory.at(-1);
+  useEffect(() => { setProfileHistory([]); }, [session?.user.id, screen]);
+  function openMemberProfile(member: MemberIdentity) {
+    if (!session || previewMode) return;
+    if (member.user_id === session.user.id) {
+      setProfileHistory([]);
+      setScreen('profile');
+      return;
+    }
+    setProfileHistory(current => current.at(-1)?.user_id === member.user_id ? current : [...current, member]);
+  }
   const activeScreen = useRef<Screen>(screen);
   activeScreen.current = screen;
   const [sightingsView, setSightingsView] = useState<SightingsView>('explore');
@@ -581,26 +595,25 @@ export default function App() {
   }
 
   return (
+    <FriendshipRefreshContext.Provider value={friendships.refresh}>
+    <ProfileNavigationContext.Provider value={session && !previewMode ? openMemberProfile : null}>
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
       {memberProfile && session ? <MemberProfile
         key={`${session.user.id}:${memberProfile.user_id}`} author={memberProfile} viewerId={session.user.id}
-        backLabel={screen === 'profile' ? 'Back to my profile' : 'Back to sightings'}
+        backLabel={profileHistory.length > 1 ? `Back to ${profileHistory[profileHistory.length - 2].author_name}'s profile`
+          : screen === 'profile' ? 'Back to my profile' : screen === 'leaderboard' ? 'Back to leaderboard' : 'Back to sightings'}
         onReportUpdated={updated => {
           const sync = (current: Report[]) => current.map(report => report.id === updated.id
             ? { ...report, upvotes: updated.upvotes, downvotes: updated.downvotes, my_vote: updated.my_vote } : report);
           setPublicReports(sync);
           setReports(sync);
         }}
-        onClose={() => setMemberProfile(null)} /> : null}
+        onClose={() => setProfileHistory(current => current.slice(0, -1))} /> : null}
       <View style={styles.appLayout}>
         <View style={styles.screenContainer}>
           {screen === 'community' ? (
             <CommunityScreen key={`${session?.user.id ?? 'preview'}:${featuredSubmissionId ?? ''}`} previewMode={previewMode} reports={visiblePublicReports}
-              onOpenProfile={report => {
-                if (report.user_id === session?.user.id) setScreen('profile');
-                else setMemberProfile(report);
-              }}
               myReports={featuredSubmissionId ? [
                 ...visibleReports.filter(report => report.id === featuredSubmissionId),
                 ...visibleReports.filter(report => report.id !== featuredSubmissionId),
@@ -630,7 +643,7 @@ export default function App() {
             <ProfileScreen
               key={session?.user.id ?? 'preview'}
               userId={session?.user.id ?? null}
-              onOpenMember={setMemberProfile}
+              friendships={friendships}
               email={session?.user.email ?? 'Preview account'}
               profilePhotoUrl={visibleProfilePhoto}
               profilePhotoError={profilePhotoError}
@@ -646,7 +659,7 @@ export default function App() {
             />
           )}
         </View>
-        <BottomNavigation activeScreen={screen} onSelect={setScreen} onAddPhoto={choosePhoto} />
+        <BottomNavigation activeScreen={screen} hasFriendRequests={friendships.incoming.length > 0} onSelect={setScreen} onAddPhoto={choosePhoto} />
         {photoAsset ? <ReportUploadDialog
           previewMode={previewMode} photoUri={photoAsset.uri} reportDetails={reportDetails}
           approximateLocation={approximateMapLocation} shareApproximateLocation={shareApproximateLocation}
@@ -665,6 +678,8 @@ export default function App() {
           }} /> : null}
       </View>
     </SafeAreaView>
+    </ProfileNavigationContext.Provider>
+    </FriendshipRefreshContext.Provider>
   );
 }
 
@@ -1014,18 +1029,17 @@ function ReportFields({ details, onChange }: { details: ReportDetails; onChange:
   </View>;
 }
 
-function CommunityAuthor({ report, onPress }: { report: Report; onPress: () => void }) {
+function CommunityAuthor({ report }: { report: Report }) {
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const photoUri = report.author_photo_url;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`View ${report.author_name}'s profile`}
-    onPress={onPress} style={({ pressed }) => [styles.communityAuthor, pressed && styles.pressed]}>
+  return <ProfileLink member={report} style={styles.communityAuthor}>
     <View style={styles.communityAuthorAvatar}>
       {photoUri && photoUri !== failedUri ? <Image source={{ uri: photoUri }} style={styles.communityAuthorPhoto}
         accessibilityLabel={`${report.author_name}'s profile photo`} onError={() => setFailedUri(photoUri)} />
         : <Text style={styles.avatarText}>{report.author_name.trim().slice(0, 1).toUpperCase() || '?'}</Text>}
     </View>
     <Text numberOfLines={1} style={[styles.emptyActivityTitle, styles.communityAuthorName]}>{report.author_name}</Text>
-  </Pressable>;
+  </ProfileLink>;
 }
 
 const submissionFilterLabels: Record<SubmissionFilter, string> = {
@@ -1066,7 +1080,7 @@ const submissionGuidance: Record<SubmissionFilter, { title: string; descriptions
 
 function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
   submissionFilter, onChangeSubmissionFilter, loading, error, actionError, busyId, userId, onRefresh,
-  onVote, onOpenProfile, editingReportId, editingDetails, onChangeEditingDetails,
+  onVote, editingReportId, editingDetails, onChangeEditingDetails,
   savingReport, deletingReportId, onDeleteReport, onEditReport, onSaveEditedReport, onCancelEdit, onIdentificationChanged,
 }: {
   previewMode: boolean; reports: Report[]; myReports: Report[];
@@ -1074,7 +1088,6 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
   submissionFilter: SubmissionFilter; onChangeSubmissionFilter: (filter: SubmissionFilter) => void;
   loading: boolean; error: string; actionError: string; busyId: string | null; userId: string | null;
   onRefresh: (quiet?: boolean) => Promise<void>; onVote: (report: Report, value: -1 | 1) => void;
-  onOpenProfile: (report: Report) => void;
   editingReportId: string | null; editingDetails: ReportDetails;
   onChangeEditingDetails: (details: ReportDetails) => void; savingReport: boolean; deletingReportId: string | null;
   onDeleteReport: (report: Report) => Promise<void>; onEditReport: (report: Report) => void;
@@ -1193,7 +1206,7 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
       <View testID="feed-grid" onLayout={event => setFeedWidth(event.nativeEvent.layout.width)} style={styles.communityGrid}>
         {displayed.map(report => <View key={report.id} testID={`sighting-${report.id}`} style={[styles.communityCard, { width: cardWidth }]}>
           <View style={styles.sightingAuthorRow}>
-            <View style={styles.reportCopy}><CommunityAuthor report={report} onPress={() => onOpenProfile(report)} /></View>
+            <View style={styles.reportCopy}><CommunityAuthor report={report} /></View>
             {!previewMode && report.user_id === userId ? <Pressable accessibilityRole="button" accessibilityLabel="Submission options"
               accessibilityState={{ expanded: menuReportId === report.id, disabled: reportBusy }} disabled={reportBusy}
               onPress={() => { setMenuReportId(current => current === report.id ? null : report.id); setConfirmDeleteId(null); }}
@@ -1341,6 +1354,7 @@ function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
                 key={option}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
+                aria-selected={selected}
                 onPress={() => setPeriod(option)}
                 style={[styles.leaderboardFilter, selected && styles.leaderboardFilterSelected]}
               >
@@ -1376,10 +1390,11 @@ function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
         ) : loadingRankings ? (
           <ActivityIndicator color={palette.ink} />
         ) : rankings.length ? rankings.map((entry, index) => (
-          <View key={`${period}-${entry.name}`} style={styles.leaderboardRow}>
+          <ProfileLink key={`${period}-${entry.userId ?? entry.name}`}
+            member={{ user_id: entry.userId ?? '', author_name: entry.name, author_photo_url: entry.avatarUrl }} style={styles.leaderboardRow}>
             <Text style={styles.leaderboardRank}>{String(index + 1).padStart(2, '0')}</Text>
             {entry.avatarUrl ? (
-              <Image source={{ uri: entry.avatarUrl }} style={styles.leaderboardAvatar} />
+              <Image source={{ uri: entry.avatarUrl }} accessibilityLabel={`${entry.name}'s profile photo`} style={styles.leaderboardAvatar} />
             ) : (
               <View style={styles.leaderboardAvatar}><Text style={styles.leaderboardAvatarText}>{entry.initials}</Text></View>
             )}
@@ -1396,7 +1411,7 @@ function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
               <Text style={styles.leaderboardCountValue}>{entry.verifiedKills}</Text>
               <Text style={styles.leaderboardCountLabel}>{previewMode ? 'SAMPLE' : entry.verifiedKills === 1 ? 'POINT' : 'POINTS'}</Text>
             </View>
-          </View>
+          </ProfileLink>
         )) : (
           <View style={styles.leaderboardEmptyState}>
             <View style={styles.leaderboardEmptyIcon}><Trophy color={palette.red} size={22} strokeWidth={1.8} /></View>
@@ -1441,14 +1456,20 @@ function BadgePreviewRow({ title, description, status = 'SOON' }: { title: strin
   );
 }
 
-function BottomNavigation({ activeScreen, onSelect, onAddPhoto }: {
-  activeScreen: Screen; onSelect: (screen: Screen) => void; onAddPhoto: () => void;
+function BottomNavigation({ activeScreen, onSelect, onAddPhoto, hasFriendRequests }: {
+  hasFriendRequests: boolean; activeScreen: Screen; onSelect: (screen: Screen) => void; onAddPhoto: () => void;
 }) {
   const tab = (screen: Screen, label: string, Icon: typeof Search) => {
     const active = activeScreen === screen;
     return <Pressable accessibilityRole="tab" accessibilityLabel={label} aria-selected={active}
+      accessibilityHint={screen === 'profile' && hasFriendRequests ? 'You have pending friend requests' : undefined}
       onPress={() => onSelect(screen)} style={styles.tabButton}>
-      <Icon color={active ? palette.red : palette.muted} size={20} strokeWidth={active ? 2.4 : 1.8} />
+      <View style={styles.navIcon}>
+        <Icon color={active ? palette.red : palette.muted} size={20} strokeWidth={active ? 2.4 : 1.8} />
+        {screen === 'profile' && hasFriendRequests ? <View testID="friend-request-badge" style={styles.requestBadge}>
+          <Text accessibilityLabel="Pending friend requests" style={styles.requestBadgeText}>!</Text>
+        </View> : null}
+      </View>
       <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
     </Pressable>;
   };
@@ -1471,8 +1492,8 @@ function BottomNavigation({ activeScreen, onSelect, onAddPhoto }: {
 }
 
 function ProfileScreen({
-  onOpenMember,
   userId,
+  friendships,
   email,
   profilePhotoUrl,
   profilePhotoError,
@@ -1488,7 +1509,7 @@ function ProfileScreen({
 }: {
   email: string;
   userId: string | null;
-  onOpenMember: (member: MemberIdentity) => void;
+  friendships: FriendshipState;
   profilePhotoUrl: string | null;
   profilePhotoError: string;
   savingProfilePhoto: boolean;
@@ -1619,11 +1640,11 @@ function ProfileScreen({
             ) : null}
           </View>
         </View>
+        <ProfileFriends state={friendships} signedIn={Boolean(userId)} />
       </View>
       {previewMode ? <Text style={styles.profilePhotoHint}>Sign in to save a profile picture.</Text> : null}
       {profilePhotoError ? <Text accessibilityRole="alert" style={styles.formMessage}>{profilePhotoError}</Text> : null}
 
-      <FriendsPanel userId={userId} onOpenProfile={onOpenMember} />
       <Text style={styles.sectionEyebrow}>YOUR PROGRESS</Text>
       <View style={styles.profileStats}>
         <ProfileStat label="SUBMITTED REPORTS" value={String(submittedCount)} />
@@ -1671,6 +1692,9 @@ const styles = StyleSheet.create({
   addPhotoButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: palette.red, alignItems: 'center', justifyContent: 'center' },
   uploadBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', padding: 16 },
   uploadDialog: { width: '100%', maxWidth: 560, maxHeight: '90%', backgroundColor: palette.paper, borderRadius: 16, overflow: 'hidden' },
+  navIcon: { position: 'relative' },
+  requestBadge: { position: 'absolute', top: -7, right: -9, width: 16, height: 16, borderRadius: 8, backgroundColor: palette.red, borderWidth: 1, borderColor: palette.white, alignItems: 'center', justifyContent: 'center' },
+  requestBadgeText: { color: palette.white, fontSize: 11, fontWeight: '800', lineHeight: 13 },
   tabButton: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 3 },
   tabLabel: { color: palette.muted, fontSize: 9, fontWeight: '600' },
   tabLabelActive: { color: palette.red, fontWeight: '800' },

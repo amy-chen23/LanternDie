@@ -1,3 +1,4 @@
+import { ProfileLink } from './ProfileLink';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../lib/typography';
@@ -80,7 +81,7 @@ export function AdminModeration({ report, checkAccess, onChanged, onClose }: {
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text selectable style={styles.note}>Report {report.id}</Text>
-        <Text style={styles.heading}>{report.author_name}</Text>
+        <ProfileLink member={report}><Text style={styles.heading}>{report.author_name}</Text></ProfileLink>
         {report.processing?.status === 'failed' ? <Text style={styles.note}>Background photo checks could not finish.</Text> : report.identification?.status === 'not_detected' ? <Text style={styles.note}>The detector found no lanternflies. Inspect the photo for missed insects.</Text> : null}
         {snapshot ? <Text style={styles.note}>Status: {snapshot.status.replaceAll('_', ' ')} · {snapshot.kill_credits} kill credits</Text> : null}
         <Pressable accessibilityRole="button" disabled={busy || loading} onPress={() => void refresh()} style={styles.button}><Text>Refresh report</Text></Pressable>

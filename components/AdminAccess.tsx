@@ -1,3 +1,4 @@
+import { ProfileLink } from './ProfileLink';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../lib/typography';
@@ -52,7 +53,7 @@ export function AdminAccess({ userId, checkAccess, onModerated }: { userId: stri
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {loading ? <ActivityIndicator /> : reports.length ? reports.map(report => <View key={report.id} style={styles.card}>
       {report.photo_url ? <Image accessibilityLabel="Submitted report photo" source={{ uri: report.photo_url }} style={styles.photo} resizeMode="contain" /> : <Text style={styles.note}>Photo unavailable.</Text>}
-      <Text style={styles.heading}>{report.author_name}</Text>
+      <ProfileLink member={report}><Text style={styles.heading}>{report.author_name}</Text></ProfileLink>
       <Text style={styles.note}>{all || filterId ? report.workflow_status.replaceAll('_', ' ') : report.workflow_status === 'admin_review' ? 'Needs admin review' : 'Alive/dead decision needed'}</Text>
       <Text style={styles.note}>Observed {report.observed_on}{report.place_name ? ` · ${report.place_name}` : ''}</Text>
       <ReportIdentification report={report} />
