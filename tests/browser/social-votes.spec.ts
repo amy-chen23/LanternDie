@@ -20,6 +20,7 @@ async function setup(page: Page, own = false) {
       if (url.pathname.includes('/object/sign/report-photos')) return json(req.postDataJSON().paths.map((path: string) => ({path,signedURL:`/object/sign/report-photos/${path}?token=fixture`,error:null})));
       return json([]);
     }
+    if (name === 'get_profile_field_points') return json(own ? state.vote : 0);
     if (/review|assessment/.test(name ?? '') || url.pathname.includes('/rpc/')) {
       state.forbidden.push(name!); return route.fulfill({status:403,body:'Review APIs retired'});
     }
@@ -65,7 +66,8 @@ for (const own of [true,false]) test(`social votes switch, toggle off and persis
   await expect(page.getByRole('tab',{name:'Needs review',exact:true})).toHaveCount(0);
   if (own) {
     await page.getByRole('tab',{name:'My Profile',exact:true}).click();
-    await expect(page.getByText('FIELD POINTS',{exact:true}).locator('..').getByText('2',{exact:true})).toBeVisible();
+    await expect(page.getByText('FIELD POINTS',{exact:true}).locator('..').getByText('0',{exact:true})).toBeVisible();
+    await expect(page.getByText('VERIFIED KILLS',{exact:true}).locator('..').getByText('2',{exact:true})).toBeVisible();
   }
   expect(state.forbidden).toEqual([]);
 });
