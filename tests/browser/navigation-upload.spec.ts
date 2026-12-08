@@ -31,7 +31,7 @@ for (const width of [390, 1440]) {
     const sightings = page.getByRole('tab', { name: 'Sightings', exact: true });
     const leaderboard = page.getByRole('tab', { name: 'Leaderboard', exact: true });
     const add = page.getByRole('button', { name: 'Add a photo', exact: true });
-    const nav = sightings.locator('..');
+    const nav = sightings.locator('../..');
     const bounds = await nav.boundingBox();
     expect(bounds!.width).toBe(Math.min(width, 760));
     expect(bounds!.x).toBe((width - bounds!.width) / 2);
@@ -76,7 +76,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test('upload errors retain the draft, and a successful retry opens My submissions', async ({ page }) => {
+test('upload errors retain the draft, and a successful retry celebrates and opens My Post', async ({ page }, testInfo) => {
   await page.context().grantPermissions(['geolocation'], { origin: 'http://127.0.0.1:4173' });
   await page.context().setGeolocation({ latitude: 37.5017, longitude: -122.254, accuracy: 18 });
   await openApp(page);
@@ -90,6 +90,15 @@ test('upload errors retain the draft, and a successful retry opens My submission
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ Key: 'fixture.jpg' }) });
   });
   const submittedLocations: Record<string, unknown>[] = [];
+  await page.route(`${api}/rest/v1/reports?**`, route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify(submittedLocations.length ? [{
+      id: '11111111-1111-1111-1111-111111111111', user_id: owner,
+      created_at: '2026-12-08T00:00:00Z', photo_path: 'fixture.jpg', observed_on: '2026-12-08',
+      caption: 'Keep my draft', visibility: 'private', workflow_status: 'pending',
+      upvotes: 0, downvotes: 0, insects_ready: false,
+    }] : []),
+  }));
   await page.route(`${api}/rest/v1/rpc/submit_report_with_approximate_location`, route => {
     submittedLocations.push(route.request().postDataJSON());
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify('11111111-1111-1111-1111-111111111111') });
@@ -100,13 +109,14 @@ test('upload errors retain the draft, and a successful retry opens My submission
   const dialog = page.getByRole('dialog', { name: 'Log a lanternfly' });
   const approximateSharingSwitch = dialog.getByRole('switch', { name: 'Share approximate location on the community map' });
   await expect(approximateSharingSwitch).not.toBeChecked();
-  await approximateSharingSwitch.check();
+  await approximateSharingSwitch.click();
   await expect(approximateSharingSwitch).toBeChecked();
   await expect(page.getByTitle('Approximate public map pin preview')).toBeVisible();
   await expect(page.getByText(/rounded location will be shared/)).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Report caption' }).fill('Keep my draft');
   await dialog.getByRole('button', { name: 'Submit report' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Please retry this upload');
+  await expect(page.getByRole('dialog', { name: 'Photo uploaded successfully' })).toHaveCount(0);
   await expect(dialog.getByRole('textbox', { name: 'Report caption' })).toHaveValue('Keep my draft');
   await dialog.getByRole('button', { name: 'Submit report' }).click();
   await expect.poll(() => uploads).toBe(2);
@@ -115,7 +125,20 @@ test('upload errors retain the draft, and a successful retry opens My submission
   await expect(dialog).toBeVisible();
   releaseUpload();
   await expect(dialog).toHaveCount(0);
+  const success = page.getByRole('dialog', { name: 'Photo uploaded successfully' });
+  await expect(success).toBeVisible();
+  await expect(success.getByText("You've successfully uploaded your photo!")).toBeVisible();
+  const uploadedPhoto = success.getByRole('img', { name: 'Your uploaded photo' });
+  await expect(uploadedPhoto).toBeVisible();
+  await expect.poll(() => uploadedPhoto.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const confetti = page.getByTestId('upload-confetti');
+  await expect(confetti).toBeAttached();
+  await expect.poll(() => confetti.locator(':scope > div').first().evaluate(piece => piece.getBoundingClientRect().top)).toBeGreaterThan(100);
+  await page.screenshot({ path: testInfo.outputPath('upload-confetti.png') });
+  await success.getByRole('button', { name: 'See My Post' }).click();
+  await expect(success).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'My submissions', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('sighting-11111111-1111-1111-1111-111111111111')).toBeVisible();
   const submittedLocation = submittedLocations[submittedLocations.length - 1];
   expect(submittedLocation).toMatchObject({
     p_latitude: 37.5,
@@ -125,7 +148,10 @@ test('upload errors retain the draft, and a successful retry opens My submission
   expect(uploads).toBe(2);
 });
 
-test('a report can be submitted without requesting location or sharing a map pin', async ({ page }) => {
+for (const dismiss of ['close button', 'Escape'] as const) {
+test(`a report without a map pin celebrates and dismisses with ${dismiss}`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: dismiss === 'close button' ? 390 : 1440, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page);
   const submittedLocations: Record<string, unknown>[] = [];
   await page.route(`${api}/storage/v1/object/report-photos/**`, route =>
@@ -142,9 +168,21 @@ test('a report can be submitted without requesting location or sharing a map pin
   await dialog.getByRole('button', { name: 'Submit report' }).click();
   await expect(dialog).toHaveCount(0);
   const submittedLocation = submittedLocations[submittedLocations.length - 1];
+  const success = page.getByRole('dialog', { name: 'Photo uploaded successfully' });
+  await expect(success).toBeVisible();
+  await expect(success.getByRole('button', { name: 'See My Post' })).toBeVisible();
+  await expect(page.getByTestId('upload-confetti')).toHaveCount(0);
+  // Let the modal's fade finish before capturing its final appearance.
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: testInfo.outputPath('upload-success.png') });
+  if (dismiss === 'Escape') await page.keyboard.press('Escape');
+  else await success.getByRole('button', { name: 'Close upload success popup' }).click();
+  await expect(success).toHaveCount(0);
   expect(submittedLocation).toMatchObject({
     p_share_approximate: false,
     p_latitude: null,
     p_longitude: null,
   });
 });
+
+}

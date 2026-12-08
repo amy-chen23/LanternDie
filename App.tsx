@@ -54,6 +54,7 @@ import { DeviceMap } from './components/DeviceMap';
 import { useDeviceLocation } from './hooks/useDeviceLocation';
 import type { MemberIdentity } from './lib/friends';
 import { SightingBody, ReportVoteControls } from './components/SightingTile';
+import { UploadSuccessModal } from './components/UploadSuccessModal';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -131,6 +132,8 @@ export default function App() {
   const [editingDetails, setEditingDetails] = useState<ReportDetails>(newReportDetails);
   const [photoAsset, setPhotoAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [uploadError, setUploadError] = useState('');
+  const [uploadSuccess, setUploadSuccess] = useState<{ reportId: string; photoUri: string } | null>(null);
+  const [featuredSubmissionId, setFeaturedSubmissionId] = useState<string | null>(null);
   const [approximateMapLocation, setApproximateMapLocation] = useState<ApproximateCoordinates | null>(null);
   const [shareApproximateLocation, setShareApproximateLocation] = useState(false);
   const [requestingUploadLocation, setRequestingUploadLocation] = useState(false);
@@ -185,6 +188,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setUploadSuccess(null);
+    setFeaturedSubmissionId(null);
     setReports([]);
     setReportsOwnerId(null);
     setReportError('');
@@ -370,8 +375,9 @@ export default function App() {
     setUploadError('');
     try {
       const userId = session.user.id;
-      await submitReport(userId, photoAsset, reportDetails, shareApproximateLocation ? approximateMapLocation : null);
+      const reportId = await submitReport(userId, photoAsset, reportDetails, shareApproximateLocation ? approximateMapLocation : null);
       if (activeUserId.current === userId) {
+        setUploadSuccess({ reportId, photoUri: photoAsset.uri });
         setPhotoAsset(null);
         setReportDetails(newReportDetails());
         setApproximateMapLocation(null);
@@ -590,12 +596,15 @@ export default function App() {
       <View style={styles.appLayout}>
         <View style={styles.screenContainer}>
           {screen === 'community' ? (
-            <CommunityScreen key={session?.user.id ?? 'preview'} previewMode={previewMode} reports={visiblePublicReports}
+            <CommunityScreen key={`${session?.user.id ?? 'preview'}:${featuredSubmissionId ?? ''}`} previewMode={previewMode} reports={visiblePublicReports}
               onOpenProfile={report => {
                 if (report.user_id === session?.user.id) setScreen('profile');
                 else setMemberProfile(report);
               }}
-              myReports={visibleReports} view={sightingsView} onChangeView={setSightingsView}
+              myReports={featuredSubmissionId ? [
+                ...visibleReports.filter(report => report.id === featuredSubmissionId),
+                ...visibleReports.filter(report => report.id !== featuredSubmissionId),
+              ] : visibleReports} view={sightingsView} onChangeView={setSightingsView}
               submissionFilter={submissionFilter} onChangeSubmissionFilter={setSubmissionFilter}
               loading={sightingsView === 'mine' ? reportsLoading : communityLoading}
               error={sightingsView === 'mine' ? reportError : communityError}
@@ -647,6 +656,13 @@ export default function App() {
           onToggleShareApproximate={setApproximateLocationSharing}
           onChoosePhoto={choosePhoto} onSubmitReport={saveReport} onCancelReportUpload={cancelReportUpload}
         /> : null}
+        {uploadSuccess ? <UploadSuccessModal photoUri={uploadSuccess.photoUri}
+          onClose={() => setUploadSuccess(null)}
+          onSeePost={() => {
+            setFeaturedSubmissionId(uploadSuccess.reportId);
+            openMySubmissions();
+            setUploadSuccess(null);
+          }} /> : null}
       </View>
     </SafeAreaView>
   );
