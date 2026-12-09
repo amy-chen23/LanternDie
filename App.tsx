@@ -44,6 +44,9 @@ import { loadProfilePhoto, saveProfilePhoto } from './lib/profile-photo';
 import { loadLeaderboard, type LeaderboardEntry, type LeaderboardPeriod } from './lib/leaderboard';
 import { supabase } from './lib/supabase';
 import { hasPendingProcessing } from './lib/report-processing';
+import { currentKillStreak } from './lib/kill-streak';
+import { useBadgeProgress, type BadgeProgressState } from './hooks/useBadgeProgress';
+import type { BadgeProgress } from './lib/badges';
 import { ReportIdentification, IdentificationResultsModal } from './components/ReportIdentification';
 import { PageHeader } from './components/PageHeader';
 import { MemberProfile } from './components/MemberProfile';
@@ -93,7 +96,6 @@ const badgeIcons: Record<string, ImageSourcePropType> = {
   'Monthly Top Killer': require('./assets/monthly-top-killer.png'),
   'Local Star': require('./assets/local-star.png'),
   'Kill Streak': require('./assets/kill-streak.png'),
-  'Best Streak': require('./assets/best-streak.png'),
 };
 
 function todayDate(): string {
@@ -179,6 +181,9 @@ export default function App() {
   const activeUserId = useRef<string | null>(null);
   activeUserId.current = session?.user.id ?? null;
   const visibleReports = reportsOwnerId === session?.user.id ? reports : [];
+  const killStreak = reportsOwnerId === session?.user.id ? currentKillStreak(visibleReports) : null;
+  const killCreditVersion = visibleReports.map(report => `${report.id}:${report.verified_kills}:${report.workflow_status}`).join('|');
+  const badgeProgress = useBadgeProgress(session?.user.id ?? null, !previewMode && (screen === 'profile' || screen === 'leaderboard'), killCreditVersion);
   const latestVisibleReports = useRef<Report[]>([]);
   latestVisibleReports.current = visibleReports;
   const visiblePublicReports = publicReportsViewerId === session?.user.id ? publicReports : [];
@@ -262,6 +267,7 @@ export default function App() {
 
   useEffect(() => {
     if (screen === 'community') void refreshActiveSightings();
+    else if (screen === 'profile' || screen === 'leaderboard') void refreshReports(session?.user.id, true);
   }, [screen, sightingsView, session?.user.id]);
 
   const processingPending = hasPendingProcessing(visibleReports.map(report => report.processing));
@@ -636,7 +642,7 @@ export default function App() {
               }}
               onRefresh={refreshActiveSightings} onVote={(report, value) => void changeVote(report, value)} />
           ) : screen === 'leaderboard' ? (
-            <LeaderboardScreen previewMode={previewMode} />
+            <LeaderboardScreen previewMode={previewMode} streak={previewMode ? 0 : killStreak} creditVersion={killCreditVersion} badges={badgeProgress} />
           ) : screen === 'map' ? (
             <LocationMap {...deviceLocation} viewerId={session?.user.id ?? null} />
           ) : (
@@ -654,6 +660,9 @@ export default function App() {
               previewMode={previewMode}
               submittedCount={visibleReports.length}
               verifiedKills={visibleReports.reduce((sum, report) => sum + report.verified_kills, 0)}
+              streak={previewMode ? 0 : killStreak}
+              badges={badgeProgress}
+              onOpenSubmissions={openMySubmissions}
               onSaveDisplayName={saveDisplayName}
               onSignOut={signOut}
             />
@@ -1052,7 +1061,7 @@ const submissionGuidance: Record<SubmissionFilter, { title: string; descriptions
     descriptions: [
       'Photo checks identify lanternflies in your image. Checks continue after you leave this screen.',
       'Detected lanternflies are shown with numbered boxes. There is no alive/dead review.',
-      'Field points total upvotes minus downvotes across your posts. Historical kill credits remain separate.',
+      'Each active lanternfly box counts as one verified kill. Field points separately total upvotes minus downvotes across your posts.',
     ],
   },
   pending: {
@@ -1066,13 +1075,13 @@ const submissionGuidance: Record<SubmissionFilter, { title: string; descriptions
   earned: {
     title: 'Earned Points',
     descriptions: [
-      'These sightings retain historical kill credits. Field points separately total your post upvotes minus downvotes.',
+      'Each active lanternfly box in these sightings earns one verified kill. Field points separately total your post upvotes minus downvotes.',
     ],
   },
   no_points: {
     title: 'No Points',
     descriptions: [
-      'These sightings have no historical kill credits. Their social votes still contribute to profile field points.',
+      'These sightings have no credited lanternfly boxes. Their social votes still contribute to profile field points.',
       'Open a sighting’s results to see its photo checks and any available details.',
     ],
   },
@@ -1283,11 +1292,19 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
   </>);
 }
 
-function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
+function LeaderboardScreen({ previewMode, streak, creditVersion, badges }: { previewMode: boolean; streak: number | null; creditVersion: string; badges: BadgeProgressState }) {
   const [period, setPeriod] = useState<LeaderboardPeriod>('weekly');
   const [rankings, setRankings] = useState<LeaderboardEntry[]>([]);
   const [loadingRankings, setLoadingRankings] = useState(!previewMode);
   const [rankingError, setRankingError] = useState('');
+  const [rankingRefresh, setRankingRefresh] = useState(0);
+  useEffect(() => {
+    if (previewMode) return;
+    const refresh = () => { if (AppState.currentState === 'active') setRankingRefresh(value => value + 1); };
+    const timer = setInterval(refresh, 5 * 60_000);
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [previewMode]);
   const winnerTitle = period === 'weekly' ? 'WEEKLY TOP KILLER' : 'MONTHLY TOP KILLER';
 
   useEffect(() => {
@@ -1312,17 +1329,20 @@ function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
         if (active) setLoadingRankings(false);
       });
     return () => { active = false; };
-  }, [period, previewMode]);
+  }, [period, previewMode, rankingRefresh, creditVersion]);
 
   return (
     <ScrollView contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
-      <PageHeader label="RANKINGS" />
+      <PageHeader label="RANKINGS" action={!previewMode ? <Pressable accessibilityRole="button" accessibilityLabel="Refresh leaderboard"
+        disabled={loadingRankings} onPress={() => setRankingRefresh(value => value + 1)} style={styles.feedReloadButton}>
+        <RotateCw size={20} color={palette.red} />
+      </Pressable> : null} />
       <View style={styles.previewBanner}>
-        <Text style={styles.previewBannerText}>{previewMode ? 'PREVIEW SAMPLE' : 'HUMAN-VERIFIED BETA'}</Text>
+        <Text style={styles.previewBannerText}>{previewMode ? 'PREVIEW SAMPLE' : 'VERIFIED KILLS'}</Text>
         <Text style={styles.previewBannerDetail}>
           {previewMode
             ? 'Sample rankings for layout testing; not connected to reports.'
-            : 'Rankings use historical kill credits. Profile field points separately total post upvotes minus downvotes.'}
+            : 'Each active lanternfly box counts as one verified kill. Field points separately total post upvotes minus downvotes.'}
         </Text>
       </View>
 
@@ -1332,12 +1352,12 @@ function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
           <View style={styles.streakDot} />
         </View>
         <View style={styles.streakNumberRow}>
-          <Text style={styles.streakNumber}>0</Text>
-          <Text style={styles.streakDays}>DAYS</Text>
+          <Text testID="leaderboard-streak" style={styles.streakNumber}>{streak ?? '—'}</Text>
+          <Text style={styles.streakDays}>{streak === 1 ? 'DAY' : 'DAYS'}</Text>
         </View>
         <View style={styles.streakDivider} />
         <View style={styles.streakBottomRow}>
-          <Text style={styles.streakPrompt}>Start a new run today.</Text>
+          <Text style={styles.streakPrompt}>{streak === null ? 'Loading your streak…' : streak > 0 ? 'Keep your run going with a sighting today.' : 'Start a new run today.'}</Text>
           <Text style={styles.streakMark}>01</Text>
         </View>
         <View pointerEvents="none" style={styles.streakDecor}>
@@ -1409,14 +1429,14 @@ function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
             </View>
             <View style={styles.leaderboardCount}>
               <Text style={styles.leaderboardCountValue}>{entry.verifiedKills}</Text>
-              <Text style={styles.leaderboardCountLabel}>{previewMode ? 'SAMPLE' : entry.verifiedKills === 1 ? 'POINT' : 'POINTS'}</Text>
+              <Text style={styles.leaderboardCountLabel}>{previewMode ? 'SAMPLE' : entry.verifiedKills === 1 ? 'KILL' : 'KILLS'}</Text>
             </View>
           </ProfileLink>
         )) : (
           <View style={styles.leaderboardEmptyState}>
             <View style={styles.leaderboardEmptyIcon}><Trophy color={palette.red} size={22} strokeWidth={1.8} /></View>
             <Text style={styles.leaderboardEmptyTitle}>No verified kills in this period</Text>
-            <Text style={styles.leaderboardEmptyCopy}>Rankings appear after dead insects are verified and their reports publish.</Text>
+            <Text style={styles.leaderboardEmptyCopy}>Rankings appear when lanternfly boxes are detected and their reports publish.</Text>
           </View>
         )}
       </View>
@@ -1427,9 +1447,7 @@ function LeaderboardScreen({ previewMode }: { previewMode: boolean }) {
           <Text style={styles.sectionTitle}>More ways to shine</Text>
         </View>
       </View>
-      <BadgePreviewRow title="Local Star" description="Top verified contributor within 5 miles. Location matching is not available yet." />
-      <BadgePreviewRow title="Kill Streak" description="Recognizes consecutive days with verified kills." />
-      <BadgePreviewRow title="Best Streak" description="Your personal record for consecutive verified days." />
+      <AchievementBadges state={badges} previewMode={previewMode} compact />
       <Text style={styles.pageFooter}>A COMMUNITY EFFORT FOR HEALTHIER HABITATS</Text>
     </ScrollView>
   );
@@ -1443,17 +1461,41 @@ function BadgeIconSlot({ size = 34, source }: { size?: number; source?: ImageSou
   );
 }
 
-function BadgePreviewRow({ title, description, status = 'SOON' }: { title: string; description: string; status?: string }) {
+function BadgePreviewRow({ title, description, status = 'LOCKED' }: { title: string; description: string; status?: string }) {
   return (
-    <View style={styles.badgePreviewRow}>
-      <BadgeIconSlot source={badgeIcons[title]} />
+    <View testID={`badge-${title.toLowerCase().replace(/\s+/g, '-')}`} style={[styles.badgePreviewRow, (status === 'EARNED' || status === 'LEADING') && styles.badgeEarnedRow]}>
+      {title === 'First report' ? <View style={[styles.badgeSeal, status !== 'EARNED' && styles.badgeLockedSeal]}>
+        <Check size={22} color={status === 'EARNED' ? palette.red : palette.muted} />
+      </View> : <BadgeIconSlot source={badgeIcons[title]} />}
       <View style={styles.badgeCopy}>
         <Text style={styles.badgeTitle}>{title}</Text>
         <Text style={styles.badgeDescription}>{description}</Text>
       </View>
-      <Text style={styles.badgeLocked}>{status}</Text>
+      <Text style={[styles.badgeLocked, (status === 'EARNED' || status === 'LEADING') && styles.badgeEarnedStatus]}>{status}</Text>
     </View>
   );
+}
+
+function AchievementBadges({ state, previewMode, compact = false }: { state: BadgeProgressState; previewMode: boolean; compact?: boolean }) {
+  const status = (key: Exclude<keyof BadgeProgress, 'best_streak' | 'local_star_available'>, live = false) => {
+    if (previewMode) return 'LOCKED';
+    if (!state.data) return state.error ? 'UNAVAILABLE' : 'LOADING';
+    return state.data[key] ? live ? 'LEADING' : 'EARNED' : 'LOCKED';
+  };
+  return <>
+    {state.error && !previewMode ? <View>
+      <Text accessibilityRole="alert" style={styles.formMessage}>{state.error}</Text>
+      <Pressable accessibilityRole="button" onPress={state.retry} style={styles.refreshButton}><Text style={styles.refreshText}>Retry badges</Text></Pressable>
+    </View> : null}
+    {!compact ? <>
+      <BadgePreviewRow title="First report" description="Publish your first detected lanternfly sighting." status={status('first_report')} />
+      <BadgePreviewRow title="Weekly Top Killer" description="Most verified kills this week. Tied leaders share this badge." status={status('weekly_top_killer', true)} />
+      <BadgePreviewRow title="Monthly Top Killer" description="Most verified kills this month. Tied leaders share this badge." status={status('monthly_top_killer', true)} />
+    </> : null}
+    <BadgePreviewRow title="Local Star" description="Most verified kills from shared sightings within 5 miles of your latest shared map pin."
+      status={!previewMode && state.data && !state.data.local_star_available ? 'SHARE A PIN' : status('local_star', true)} />
+    <BadgePreviewRow title="Kill Streak" description="Publish credited sightings on 5 consecutive upload days." status={status('kill_streak')} />
+  </>;
 }
 
 function BottomNavigation({ activeScreen, onSelect, onAddPhoto, hasFriendRequests }: {
@@ -1504,6 +1546,9 @@ function ProfileScreen({
   previewMode,
   submittedCount,
   verifiedKills,
+  streak,
+  badges,
+  onOpenSubmissions,
   onSaveDisplayName,
   onSignOut,
 }: {
@@ -1519,6 +1564,9 @@ function ProfileScreen({
   previewMode: boolean;
   submittedCount: number;
   verifiedKills: number;
+  streak: number | null;
+  badges: BadgeProgressState;
+  onOpenSubmissions: () => void;
   onSaveDisplayName: (name: string) => Promise<void>;
   onSignOut: () => void;
 }) {
@@ -1647,19 +1695,15 @@ function ProfileScreen({
 
       <Text style={styles.sectionEyebrow}>YOUR PROGRESS</Text>
       <View style={styles.profileStats}>
-        <ProfileStat label="SUBMITTED REPORTS" value={String(submittedCount)} />
-        <ProfileStat label="STREAK" value="0 days" />
-        <ProfileStat label="VERIFIED KILLS" value={String(verifiedKills)} />
-        <FieldPoints userId={userId} />
+        <ProfileStat label="SUBMITTED REPORTS" value={String(submittedCount)} onOpenSubmissions={onOpenSubmissions} />
+        <ProfileStat label="STREAK" value={streak === null ? 'Loading…' : `${streak} ${streak === 1 ? 'day' : 'days'}`} />
+        <ProfileStat label="VERIFIED KILLS" value={String(verifiedKills)} onOpenSubmissions={onOpenSubmissions} />
+        <ProfileStat label="BEST CONSECUTIVE DAYS" value={previewMode ? '0 days' : badges.data ? `${badges.data.best_streak} ${badges.data.best_streak === 1 ? 'day' : 'days'}` : badges.error ? 'Unavailable' : 'Loading…'} onOpenSubmissions={onOpenSubmissions} />
+        <FieldPoints userId={userId} onOpenSubmissions={onOpenSubmissions} />
       </View>
 
       <Text style={[styles.sectionEyebrow, styles.badgesEyebrow]}>BADGES</Text>
-      <BadgePreviewRow title="First report" description="Log your first verified lanternfly." status="LOCKED" />
-      <BadgePreviewRow title="Weekly Top Killer" description="Most verified kills this week." />
-      <BadgePreviewRow title="Monthly Top Killer" description="Most verified kills this month." />
-      <BadgePreviewRow title="Local Star" description="Top verified contributor within 5 miles. Location matching is not available yet." />
-      <BadgePreviewRow title="Kill Streak" description="Consecutive days with verified kills." />
-      <BadgePreviewRow title="Best Streak" description="Your personal record for consecutive verified days." />
+      <AchievementBadges state={badges} previewMode={previewMode} />
 
       <View style={styles.accountNote}>
         <Text style={styles.accountNoteTitle}>ACCOUNT & PRIVACY</Text>
@@ -1673,13 +1717,14 @@ function ProfileScreen({
   );
 }
 
-function ProfileStat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.profileStatRow}>
-      <Text style={styles.profileStatLabel}>{label}</Text>
-      <Text style={styles.profileStatValue}>{value}</Text>
-    </View>
-  );
+function ProfileStat({ label, value, onOpenSubmissions }: { label: string; value: string; onOpenSubmissions?: () => void }) {
+  const content = <>
+    <Text style={styles.profileStatLabel}>{label}</Text>
+    <Text style={styles.profileStatValue}>{value}</Text>
+  </>;
+  return onOpenSubmissions ? <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. View submissions`}
+    onPress={onOpenSubmissions} style={({ pressed }) => [styles.profileStatRow, pressed && styles.pressed]}>{content}</Pressable>
+    : <View style={styles.profileStatRow}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -1896,6 +1941,9 @@ const styles = StyleSheet.create({
   badgeCopy: { flex: 1, paddingHorizontal: 11 },
   badgeTitle: { color: palette.ink, fontSize: 13, fontWeight: '700' },
   badgeDescription: { color: palette.muted, fontSize: 10, marginTop: 4 },
+  badgeEarnedRow: { borderColor: palette.red },
+  badgeLockedSeal: { backgroundColor: palette.background },
+  badgeEarnedStatus: { color: palette.red },
   badgeLocked: { color: '#A1A59B', fontSize: 8, fontWeight: '800', letterSpacing: 0.8 },
   accountNote: { borderRadius: 16, marginTop: 23, padding: 14, backgroundColor: '#F0F0F0' },
   accountNoteTitle: { color: palette.red, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },

@@ -3,13 +3,19 @@
 LanternDie is an Expo app for spotted lanternfly sightings. Uploaded photos pass
 through the existing Roboflow detector and return counts and numbered boxes.
 Profile field points total upvotes minus downvotes across all of a member's
-posts, including private posts, and may be negative. Historical kill credits
-and leaderboard rankings remain separate. The alive/dead classifier,
+posts, including private posts, and may be negative. Each active lanternfly
+bounding box in a successfully detected, published submission counts as one
+verified kill. Weekly and monthly leaderboards rank the sum of those kills,
+separately from social field points. The alive/dead classifier,
 approval tags and life-status review UI have been removed.
 
-As of November 16, 2026, the matching Supabase migration is applied. Updated
-frontend work remains local and has not been committed/pushed for deployment.
-Historical kill credits persist; new kill-credit allocation is paused.
+The box-based credit migration was applied on December 8, 2026, including
+recalculation of existing detected submissions. It replaces the November pause
+on new kill credits. No alive/dead label is required or changed. The app displays
+these box-based credits in profiles, rankings, streaks and badge progress.
+Current streaks count consecutive local upload dates with credited submissions;
+yesterday’s run stays current until the end of today, and multiple photos on
+one day count as one streak day.
 Start with [current documentation](docs/README.md).
 
 ## Local setup
@@ -63,6 +69,20 @@ Apply only `supabase/migrations/20261120000000_friendships.sql` in the existing
 Supabase project's SQL Editor before testing this feature. Requests and friends
 lists are visible only to their participants. Friendship does not grant access
 to private reports or sign-in emails.
+
+Profile badges now follow their descriptions. **First report** is permanently
+awarded after the first published, credited detection; existing qualifying
+members are backfilled. **Kill Streak** is permanently earned after five
+consecutive local upload days with credited sightings. Historical runs are
+checked when the profile supplies the device timezone. **Weekly Top Killer**
+and **Monthly Top Killer** follow the current leaders, including ties, using the
+leaderboard's UTC periods. **Local Star** follows the highest all-time credited
+score from public, shared sightings within five miles of the member's latest
+shared approximate map pin; a pin is required and tied local leaders qualify.
+No additional device-location permission is requested for badges. Permanent
+milestones stay earned if old posts are removed. **Best consecutive days** is a
+stored personal-best statistic directly below Verified Kills, replacing the
+Best Streak badge. Badges do not award extra kills or social field points.
 
 Each post has a **Comments** section on Explore and member profiles. Signed-in
 members can comment on published posts (up to 1,000 characters) and delete their

@@ -20,6 +20,7 @@ async function setup(page: Page, own = false) {
       if (url.pathname.includes('/object/sign/report-photos')) return json(req.postDataJSON().paths.map((path: string) => ({path,signedURL:`/object/sign/report-photos/${path}?token=fixture`,error:null})));
       return json([]);
     }
+    if (name === 'get_my_badge_progress') return json({ first_report: false, kill_streak: false, weekly_top_killer: false, monthly_top_killer: false, local_star: false, local_star_available: false, best_streak: 0 });
     if (name === 'get_profile_field_points') return json(own ? state.vote : 0);
     if (/review|assessment/.test(name ?? '') || url.pathname.includes('/rpc/')) {
       state.forbidden.push(name!); return route.fulfill({status:403,body:'Review APIs retired'});

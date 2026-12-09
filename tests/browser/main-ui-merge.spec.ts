@@ -38,6 +38,7 @@ test('main Sightings UI preserves filters, owner actions, avatars and results wi
     const name = url.pathname.split('/').at(-1);
     if (['report_death_assessments', 'report_verification_votes', 'save_death_assessment'].includes(name ?? '')) throw Error('Classifier data must not be requested');
     if (name === 'get_my_admin_status') return json(false);
+    if (name === 'get_my_badge_progress') return json({ first_report: false, kill_streak: false, weekly_top_killer: false, monthly_top_killer: false, local_star: false, local_star_available: false, best_streak: 0 });
     if (name === 'get_profile_field_points') return json(5);
     if (name === 'reports') {
       if (req.method() === 'PATCH') { fixture.caption = req.postDataJSON().caption; return json(null); }

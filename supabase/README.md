@@ -2,7 +2,7 @@
 
 The existing LanternDie project supplies Auth, private Storage, PostgreSQL and the
 scheduled Roboflow detector worker. Current workflow: identification and social
-reactions, with historical kill credits retained and new kill-credit allocation paused.
+reactions, with one verified kill credited per active lanternfly bounding box.
 See [database rules](../docs/REPORT_OVERHAUL_DATABASE.md) and
 [verified migration 19 rollout](../docs/IDENTIFICATION_SOCIAL_ONLY.md).
 
@@ -16,7 +16,7 @@ downvotes), including contributions from private posts, without returning
 private details. Empty totals are zero and negative totals are supported.
 Both My Profile and member profiles refresh the total on opening. Verify vote
 removal, switching an upvote to a downvote (minus two), and private-post totals
-with designated QA accounts. This total is separate from historical kill credits.
+with designated QA accounts. This total is separate from box-based verified kills.
 
 Use `.env.example` at the repository root for the public Supabase URL/anon key.
 They initialize the app client and are embedded in its bundle. Server credentials
@@ -30,6 +30,62 @@ migration remains unapplied; report images are not dependent on it.
 
 ## Migration history
 
+### Badge awards and personal bests
+
+`20261208020000_member_achievements.sql` was applied December 8, 2026, with
+source SHA256 `2d27ad157cdb65575e823d47a18ce94be797a0dd362ae159feb4fe67fc6616fd`. It backfilled First Report
+for all 15 eligible members while preserving existing reports, credits (28 kills),
+boxes, detector results, votes, hashes, map pins and unrelated migration history.
+
+`public.member_badges` stores only permanent First Report and five-day Kill Streak
+awards, once per member/key. RLS permits members to read their own awards;
+clients cannot insert/update/delete them. A trusted credit trigger issues awards.
+First Report requires a published sighting with positive server box credits.
+The authenticated-only `get_my_badge_progress(p_timezone)` RPC registers a valid
+device timezone, reconciles historical streaks, and returns only the caller's
+badge flags and best streak. Unknown device timezones do not create speculative
+UTC streak awards. `private.member_achievement_progress` stores the timezone and
+personal-best consecutive day count. Both permanent awards and the personal best
+survive deletion of old posts; deleting the account removes its records.
+
+Weekly/monthly badges are live, positive-score leader flags for the existing UTC
+leaderboard periods; ties qualify and former leaders lose the flag. Local Star
+uses all-time public map-pinned credits within five miles of the caller's latest
+shared, non-rejected approximate pin. Haversine distance handles geography
+without PostGIS. Members without a pin cannot qualify. No coordinates, other
+members' identities, private sightings, or sign-in emails are returned by the RPC.
+These three leader flags are not permanently issued awards. The UI refreshes on
+profile/rankings open, changed credits, foreground focus, and every five active
+minutes. Best consecutive days appears directly below Verified Kills, with no
+separate Best Streak badge. Badge loading errors are not presented as locked.
+
+`tests/member-achievements-access.sql` covers backfill, five-day thresholds,
+local-calendar dates, historical bests, ties, changing leaders, distance and latest
+pin behavior, worker issuance, permanent milestones, and access restrictions.
+
+### Box-based verified kills
+
+`migrations/20261208010000_detection_box_kill_credits.sql` was applied on
+December 8, 2026, with source SHA256 `d2501a07b297e87835085a235864817d326a8fd08573d0eb4b96466215bce3b5`.
+It replaces the migration-19 pause: one active canonical lanternfly box earns
+one verified kill once the detector snapshot is ready and detected, its photo
+hash is registered, and its report is published. The legacy `dead_insects`
+column stores this box total for API compatibility; life-status labels and
+social votes have no role in scoring. No classifier/review APIs are re-enabled.
+Existing box/hash triggers and new report/detector-state triggers keep totals in
+sync, including removing stale credits on rejection, failed detection or removal
+of all boxes. Per-report upserts prevent duplicate credit; the existing worker
+still rejects duplicate photos. Publication timestamps are retained, so weekly
+and monthly rankings continue to use their existing UTC publication windows.
+
+The bounded transaction recalculated 27 eligible reports to 28 kills (previously
+5), recorded only this migration, and asserted preservation of report content,
+publication dates, boxes, labels, detector results, social votes, hashes and
+unrelated migration history. `tests/detection-box-credits-access.sql` covers the
+backfill, repeat execution, mixed labels, box removal, rejected/failed results,
+worker completion, duplicate photos and client write restrictions. Apply only
+this migration to other environments; do not replay prototype migrations.
+
 ### Profile links from rankings
 
 Migration `20261208000000_member_leaderboard.sql` was applied to the linked
@@ -37,7 +93,7 @@ LanternDie database on December 8, 2026, in one transaction with its migration
 history record. A separate post-commit check confirmed authenticated execution,
 denied anonymous execution, and preservation of the legacy RPC. It adds the
 authenticated-only `get_member_leaderboard`
-RPC with member IDs alongside names and historical kill totals. The existing
+RPC with member IDs alongside names and verified-kill totals. The existing
 `get_raw_upload_leaderboard` RPC remains available for older clients; ranking
 periods and scoring stay the same. Names alone must never be used to resolve a
 profile because multiple members can share a display name. Apply this migration

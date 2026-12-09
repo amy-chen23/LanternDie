@@ -31,6 +31,7 @@ async function openApp(page: Page) {
       state.periods.push(req.postDataJSON().p_period);
       return json([author, commenter, viewer].map((user_id, index) => ({ user_id, display_name: names[user_id], verified_kills: 8 - index })));
     }
+    if (name === 'get_my_badge_progress') return json({ first_report: false, kill_streak: false, weekly_top_killer: false, monthly_top_killer: false, local_star: false, local_star_available: false, best_streak: 0 });
     if (name === 'get_profile_field_points') return json(3);
     if (name === 'community_profiles') {
       const id = url.searchParams.get('user_id');

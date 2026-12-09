@@ -14,7 +14,7 @@ async function openApp(page: Page) {
   await page.addInitScript(({ projectRef, user, payload }) => {
     localStorage.setItem(`sb-${projectRef}-auth-token`, JSON.stringify({ access_token: `eyJhbGciOiJIUzI1NiJ9.${payload}.fixture`, refresh_token: 'fixture-only', token_type: 'bearer', expires_at: 4102444800, expires_in: 3600, user }));
   }, { projectRef, user, payload });
-  await page.route(`${api}/**`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(route.request().url().endsWith('/auth/v1/user') ? user : []) }));
+  await page.route(`${api}/**`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(route.request().url().endsWith('/auth/v1/user') ? user : route.request().url().endsWith('/rpc/get_my_badge_progress') ? { first_report: false, kill_streak: false, weekly_top_killer: false, monthly_top_killer: false, local_star: false, local_star_available: false, best_streak: 0 } : []) }));
   await page.goto('/');
   await expect(page.getByRole('tab', { name: 'Sightings', exact: true })).toHaveAttribute('aria-selected', 'true');
 }

@@ -23,7 +23,8 @@ test('two members send, cancel, decline, accept, view friends and remove a frien
       const request = route.request(), url = new URL(request.url()), name = url.pathname.split('/').at(-1);
       const json = (value: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(value) });
       if (url.pathname.endsWith('/auth/v1/user')) return json(user);
-      if (name === 'get_profile_field_points') return json(3);
+      if (name === 'get_my_badge_progress') return json({ first_report: false, kill_streak: false, weekly_top_killer: false, monthly_top_killer: false, local_star: false, local_star_available: false, best_streak: 0 });
+    if (name === 'get_profile_field_points') return json(3);
       if (name === 'friend_requests') {
         if (request.method() === 'POST') {
           const body = request.postDataJSON();
@@ -66,8 +67,15 @@ test('two members send, cancel, decline, accept, view friends and remove a frien
     const a = await aliceContext.newPage(), b = await bobContext.newPage();
     await setup(a, alice);
     await a.getByRole('button', { name: "View Bob's profile", exact: true }).click();
+    await a.getByRole('button', { name: 'Add friend', exact: true }).click({ trial: true });
+    const addBounds = (await a.getByRole('button', { name: 'Add friend', exact: true }).boundingBox())!;
     await a.getByRole('button', { name: 'Add friend', exact: true }).click();
-    await expect(a.getByText('Request sent', { exact: true })).toBeVisible();
+    const sent = a.getByText('Request sent', { exact: true });
+    await expect(sent).toBeVisible();
+    await expect(sent).toHaveCSS('font-style', 'italic');
+    const cancelBounds = (await a.getByRole('button', { name: 'Cancel request', exact: true }).boundingBox())!;
+    expect(cancelBounds).toEqual(addBounds);
+    expect((await sent.boundingBox())!.x).toBeGreaterThanOrEqual(cancelBounds.x + cancelBounds.width);
     await a.getByRole('button', { name: 'Cancel request', exact: true }).click();
     await expect(a.getByRole('button', { name: 'Add friend', exact: true })).toBeVisible();
     expect(relationships).toHaveLength(0);

@@ -15,14 +15,14 @@ function FriendButtons({ relationship, userId, busy, onAction }: {
 }) {
   const button = (label: string, action: Action) => <Pressable key={label} accessibilityRole="button"
     accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={() => onAction(action)}
-    style={({ pressed }) => [styles.button, (pressed || busy) && styles.dim]}>
+    style={({ pressed }) => [styles.button, styles.friendActionButton, (pressed || busy) && styles.dim]}>
     <Text style={styles.buttonText}>{label}</Text>
   </Pressable>;
   return <View style={styles.actions}>
     {!relationship ? button('Add friend', 'send') : relationship.status === 'accepted' ? <>
       <Text style={styles.copy}>Friends</Text>{button('Remove friend', 'remove')}
     </> : relationship.requester_id === userId ? <>
-      <Text style={styles.copy}>Request sent</Text>{button('Cancel request', 'remove')}
+      {button('Cancel request', 'remove')}<Text style={[styles.copy, styles.requestSent]}>Request sent</Text>
     </> : <>{button('Accept request', 'accept')}{button('Decline request', 'remove')}</>}
     {busy ? <ActivityIndicator accessibilityLabel="Updating friendship" color="#F72D33" /> : null}
   </View>;
@@ -188,6 +188,8 @@ const styles = StyleSheet.create({
   emptyCopy: { color: '#696969', fontSize: 14, lineHeight: 20, textAlign: 'center' },
   section: { gap: 12, marginVertical: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  friendActionButton: { width: 144, alignItems: 'center', flexShrink: 0 },
+  requestSent: { fontStyle: 'italic' },
   button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: '#E2E2E2', borderRadius: 10, alignSelf: 'flex-start', backgroundColor: '#FFFFFF' },
   buttonText: { color: '#F72D33', fontSize: 14, fontWeight: '700' },
   dim: { opacity: 0.5 },

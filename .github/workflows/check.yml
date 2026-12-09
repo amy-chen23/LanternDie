@@ -83,3 +83,9 @@ jobs:
       - run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/member-leaderboard-access.sql
         env:
           PGPASSWORD: postgres
+      - run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/detection-box-credits-access.sql
+        env:
+          PGPASSWORD: postgres
+      - run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/member-achievements-access.sql
+        env:
+          PGPASSWORD: postgres

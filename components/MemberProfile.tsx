@@ -1,6 +1,6 @@
 import { ProfileLink } from './ProfileLink';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { Text } from '../lib/typography';
 import { loadPublicReports, loadReportEngagement, setReportVote, type Report } from '../lib/reports';
 import { loadProfilePhotos } from '../lib/profile-photo';
@@ -28,6 +28,8 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
   const [pointsVersion, setPointsVersion] = useState(0);
   const voteLocked = useRef(false);
   const generation = useRef(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const submissionsY = useRef(0);
   const availableCardWidth = feedWidth >= 664 ? (feedWidth - 24) / 2 : feedWidth;
   const cardWidth = feedWidth >= 664 ? availableCardWidth : '100%';
 
@@ -99,7 +101,7 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
 
   return <Modal visible animationType="slide" onRequestClose={close}>
     <SafeAreaView testID={`member-profile-${author.user_id}`} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <Pressable accessibilityRole="button" accessibilityLabel={backLabel} disabled={voting} onPress={close} style={styles.button}>
           <Text style={styles.buttonText}>{backLabel}</Text>
         </Pressable>
@@ -116,8 +118,9 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
             <Text style={styles.title}>{profile.name}</Text>
           </View>
           <FriendRequestButton key={`${viewerId}:${author.user_id}`} userId={viewerId} otherId={author.user_id} />
-          <FieldPoints key={pointsVersion} userId={author.user_id} />
-          <Text style={styles.heading}>RECENT PUBLIC SIGHTINGS</Text>
+          <FieldPoints key={pointsVersion} userId={author.user_id}
+            onOpenSubmissions={() => scrollRef.current?.scrollTo({ y: submissionsY.current, animated: true })} />
+          <Text onLayout={event => { submissionsY.current = event.nativeEvent.layout.y; }} style={styles.heading}>RECENT PUBLIC SIGHTINGS</Text>
           {!reports.length ? <Text style={styles.copy}>No public sightings to show.</Text> : null}
           {voteError ? <Text accessibilityRole="alert" style={styles.voteError}>{voteError}</Text> : null}
           <View testID="profile-sightings-grid" onLayout={event => setFeedWidth(event.nativeEvent.layout.width)} style={styles.grid}>

@@ -28,7 +28,8 @@ for (const width of [390, 1440]) {
       const json = (value: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(value) });
       const fail = (status: number, code: string) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ code, message: 'Simulated failure' }) });
       if (url.pathname.endsWith('/auth/v1/user')) return json(user);
-      if (name === 'get_profile_field_points') return json(0);
+      if (name === 'get_my_badge_progress') return json({ first_report: false, kill_streak: false, weekly_top_killer: false, monthly_top_killer: false, local_star: false, local_star_available: false, best_streak: 0 });
+    if (name === 'get_profile_field_points') return json(0);
       if (name === 'report_comments') {
         if (req.method() === 'GET') {
           commentReads++;
