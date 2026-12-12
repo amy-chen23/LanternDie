@@ -111,14 +111,15 @@ for (const width of [390, 1440]) {
     const state = await openApp(page);
     await page.getByRole('tab', { name: 'My Profile', exact: true }).click();
     await page.getByRole('button', { name: 'View friends, 1 friend', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Your friends', exact: true }).getByRole('button', { name: "View Same Name's profile", exact: true }).click();
+    await page.getByRole('dialog', { name: 'Friends and requests', exact: true }).getByRole('button', { name: "View Same Name's profile", exact: true }).click();
     await expect(page.getByTestId(`member-profile-${author}`)).toBeVisible();
     await page.getByRole('button', { name: 'Back to my profile', exact: true }).click();
     state.unavailable = commenter;
+    await page.getByRole('button', { name: 'View friend requests, 1 request', exact: true }).click();
     await page.getByRole('button', { name: "View Same Name's profile", exact: true }).click();
     await expect(page.getByTestId(`member-profile-${commenter}`).getByRole('alert')).toContainText('Could not load this profile');
     await page.getByRole('button', { name: 'Back to my profile', exact: true }).click();
     await expect(page.getByRole('button', { name: 'View friends, 1 friend', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: "View Same Name's profile", exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View friend requests, 1 request', exact: true })).toBeVisible();
   });
 }

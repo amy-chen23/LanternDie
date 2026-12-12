@@ -116,8 +116,8 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
               accessibilityLabel={`${profile.name}'s profile photo`} onError={() => setFailedPhoto(profile.photo)} />
               : <View style={[styles.avatar, styles.fallback]}><Text style={styles.initial}>{profile.name.trim().slice(0, 1).toUpperCase() || '?'}</Text></View>}
             <Text style={styles.title}>{profile.name}</Text>
+            <FriendRequestButton key={`${viewerId}:${author.user_id}`} userId={viewerId} otherId={author.user_id} otherName={profile.name} />
           </View>
-          <FriendRequestButton key={`${viewerId}:${author.user_id}`} userId={viewerId} otherId={author.user_id} />
           <FieldPoints key={pointsVersion} userId={author.user_id}
             onOpenSubmissions={() => scrollRef.current?.scrollTo({ y: submissionsY.current, animated: true })} />
           <Text onLayout={event => { submissionsY.current = event.nativeEvent.layout.y; }} style={styles.heading}>RECENT PUBLIC SIGHTINGS</Text>
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 22, paddingVertical: 24, width: '100%', maxWidth: 1100, alignSelf: 'center', gap: 16 },
   button: { paddingVertical: 12, alignSelf: 'flex-start' },
   buttonText: { color: '#F72D33', fontWeight: '700', fontSize: 16 },
-  identity: { alignItems: 'center', gap: 16, paddingVertical: 20 },
+  identity: { alignItems: 'center', gap: 16, padding: 24, backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: '#E2E2E2' },
   avatar: { width: 96, height: 96, borderRadius: 48 },
   fallback: { backgroundColor: '#FDE8E9', justifyContent: 'center', alignItems: 'center' },
   initial: { fontSize: 36, color: '#111111' },

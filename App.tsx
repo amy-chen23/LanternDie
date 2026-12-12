@@ -663,6 +663,7 @@ export default function App() {
               streak={previewMode ? 0 : killStreak}
               badges={badgeProgress}
               onOpenSubmissions={openMySubmissions}
+              onFindPeople={() => { setSightingsView('explore'); setScreen('community'); }}
               onSaveDisplayName={saveDisplayName}
               onSignOut={signOut}
             />
@@ -1534,6 +1535,7 @@ function BottomNavigation({ activeScreen, onSelect, onAddPhoto, hasFriendRequest
 }
 
 function ProfileScreen({
+  onFindPeople,
   userId,
   friendships,
   email,
@@ -1555,6 +1557,7 @@ function ProfileScreen({
   email: string;
   userId: string | null;
   friendships: FriendshipState;
+  onFindPeople: () => void;
   profilePhotoUrl: string | null;
   profilePhotoError: string;
   savingProfilePhoto: boolean;
@@ -1676,7 +1679,7 @@ function ProfileScreen({
           )}
           {previewMode ? <Text style={styles.profileMode}>PREVIEW ACCOUNT</Text> : null}
         </View>
-        <ProfileFriends state={friendships} signedIn={Boolean(userId)} />
+        <ProfileFriends state={friendships} signedIn={Boolean(userId)} onFindPeople={onFindPeople} />
       </View>
       {previewMode ? <Text style={styles.profilePhotoHint}>Sign in to save a profile picture.</Text> : null}
       {profilePhotoError ? <Text accessibilityRole="alert" style={styles.formMessage}>{profilePhotoError}</Text> : null}
@@ -1896,7 +1899,7 @@ const styles = StyleSheet.create({
   leaderboardEmptyTitle: { color: palette.ink, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   leaderboardEmptyCopy: { color: palette.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 6 },
   leaderboardEmptyNote: { color: palette.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 12 },
-  profileIdentity: { alignItems: 'center', gap: 12, paddingVertical: 24, borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.line, marginBottom: 28 },
+  profileIdentity: { alignItems: 'center', gap: 12, padding: 24, backgroundColor: palette.paper, borderRadius: 20, borderWidth: 1, borderColor: palette.line, marginBottom: 28 },
   profileAvatar: { width: 100, height: 100, borderRadius: 50, overflow: 'hidden', backgroundColor: palette.black, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   profileAvatarImage: { width: 100, height: 100 },
   profileAvatarText: { color: palette.red, fontSize: 36, fontWeight: '700' },

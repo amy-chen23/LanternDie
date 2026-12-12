@@ -47,23 +47,25 @@ export function useFriendships(userId: string | null) {
   }, [refresh]);
 
   async function respond(row: FriendEntry, accept: boolean) {
-    if (!userId || locked.current) return;
+    if (!userId || locked.current) return false;
     locked.current = true;
     version.current++;
     setBusy({ ownerId: userId, id: row.id });
     try {
       if (accept) await acceptFriendRequest(row.id);
       else await removeFriendRequest(row.id);
-      if (currentUser.current !== userId) return;
+      if (currentUser.current !== userId) return false;
       version.current++;
       // Update only after the server confirms; a failed response keeps the card.
       setSnapshot(current => current?.ownerId === userId ? { ...current, error: '', rows: accept
         ? current.rows.map(item => item.id === row.id ? { ...item, status: 'accepted' } : item)
         : current.rows.filter(item => item.id !== row.id) } : current);
       await refresh();
+      return true;
     } catch {
       if (currentUser.current === userId) setSnapshot(current => current?.ownerId === userId
         ? { ...current, error: 'Could not save your response. Please try again.' } : current);
+      return false;
     } finally {
       locked.current = false;
       if (currentUser.current === userId) setBusy(null);
@@ -75,6 +77,7 @@ export function useFriendships(userId: string | null) {
   return {
     friends: rows.filter(row => row.status === 'accepted'),
     incoming: rows.filter(row => row.status === 'pending' && row.recipient_id === userId),
+    sent: rows.filter(row => row.status === 'pending' && row.requester_id === userId),
     loaded: !userId || Boolean(visible?.loaded), error: visible?.error ?? '',
     busyId: busy?.ownerId === userId ? busy.id : null, refresh, respond,
   };

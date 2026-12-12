@@ -48,7 +48,7 @@ async function setup(page: Page) {
 }
 
 for (const width of [390, 1440]) {
-  test(`friend count, notification, inline responses and popup stay synchronized at ${width}px`, async ({ page }, testInfo) => {
+  test(`friends, requests and sent tabs stay clear and synchronized at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.clock.install();
     const state = await setup(page);
@@ -61,46 +61,51 @@ for (const width of [390, 1440]) {
     await page.clock.fastForward(60_100);
     await expect(page.getByTestId('friend-request-badge')).toBeVisible();
     await page.getByRole('tab', { name: 'My Profile', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Friends & requests', exact: true })).toHaveCount(0);
-    const oneFriend = page.getByRole('button', { name: 'View friends, 1 friend', exact: true });
-    await expect(oneFriend).toBeVisible();
-    const bounds = (await oneFriend.boundingBox())!;
-    expect(bounds.x + bounds.width / 2).toBeCloseTo(width / 2, 1);
-    const nameBounds = (await page.getByText('My Name', { exact: true }).boundingBox())!;
-    expect(bounds.y).toBeGreaterThan(nameBounds.y + nameBounds.height);
-    const request = page.getByTestId(`friend-request-${relationship(2, carol, me).id}`);
-    const declined = page.getByTestId(`friend-request-${relationship(3, dan, me).id}`);
-    await expect(request).toBeVisible();
-    expect((await request.boundingBox())!.y).toBeGreaterThan(bounds.y + bounds.height);
-    await expect(page.getByRole('button', { name: "View Eve's profile", exact: true })).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath('profile-requests.png') });
+    await expect(page.getByRole('button', { name: 'View friends, 1 friend', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View friend requests, 2 requests', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View sent requests, 1 request', exact: true })).toBeVisible();
+    await expect(page.getByText('DISPLAY NAME', { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('profile-friends-summary.png') });
+    await page.getByRole('button', { name: 'View friend requests, 2 requests', exact: true }).click();
+    const popup = page.getByRole('dialog', { name: 'Friends and requests', exact: true });
+    await expect(popup.getByRole('tab', { name: 'Requests', exact: true })).toHaveAttribute('aria-selected', 'true');
+    const request = popup.getByTestId(`friend-request-${relationship(2, carol, me).id}`);
+    const declined = popup.getByTestId(`friend-request-${relationship(3, dan, me).id}`);
+    await expect(request.getByRole('button', { name: 'Accept request', exact: true })).toHaveText('Accept request');
+    await expect(request.getByRole('button', { name: 'Decline request', exact: true })).toHaveText('Decline request');
+    await page.clock.runFor(300);
+    await page.screenshot({ path: testInfo.outputPath('incoming-requests.png') });
     state.hold = true;
     await request.getByRole('button', { name: 'Accept request', exact: true }).click();
     await expect.poll(() => state.responses).toBe(1);
-    await expect(oneFriend).toBeVisible();
     await expect(request.getByRole('button', { name: 'Accept request', exact: true })).toBeDisabled();
     state.hold = false;
     state.release();
-    await expect(page.getByRole('button', { name: 'View friends, 2 friends', exact: true })).toBeVisible();
     await expect(request).toHaveCount(0);
-    await expect(page.getByTestId('friend-request-badge')).toBeVisible();
+    await expect(popup.getByText('Carol was added to your friends.', { exact: true })).toBeVisible();
+    await expect(popup.getByRole('tab', { name: 'Friends', exact: true })).toHaveText('Friends (2)');
     state.failNext = true;
     await declined.getByRole('button', { name: 'Decline request', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Could not save your response');
+    await expect(popup.getByRole('alert')).toContainText('Could not save your response');
     await expect(declined).toBeVisible();
-    await expect(page.getByTestId('friend-request-badge')).toBeVisible();
     await declined.getByRole('button', { name: 'Decline request', exact: true }).click();
     await expect(declined).toHaveCount(0);
+    await expect(popup.getByText('No new requests', { exact: true })).toBeVisible();
     await expect(page.getByTestId('friend-request-badge')).toHaveCount(0);
-    await page.getByRole('button', { name: 'View friends, 2 friends', exact: true }).click();
-    const popup = page.getByRole('dialog', { name: 'Your friends', exact: true });
-    await expect(popup).toBeVisible();
+    await popup.getByRole('tab', { name: 'Sent', exact: true }).click();
+    await expect(popup.getByText('Waiting for Eve to accept.', { exact: true })).toBeVisible();
+    await popup.getByRole('button', { name: 'Cancel request', exact: true }).click();
+    await expect(popup.getByText('Request to Eve canceled.', { exact: true })).toBeVisible();
+    await expect(popup.getByText('No pending sent requests', { exact: true })).toBeVisible();
+    await popup.getByRole('tab', { name: 'Friends', exact: true }).click();
+    await expect(popup.getByText('Request to Eve canceled.', { exact: true })).toHaveCount(0);
     await expect(popup.getByRole('button', { name: "View Bob's profile", exact: true })).toBeVisible();
     await expect(popup.getByRole('button', { name: "View Carol's profile", exact: true })).toBeVisible();
-    await expect(popup.getByText('Dan', { exact: true })).toHaveCount(0);
-    await expect(popup.getByText('Eve', { exact: true })).toHaveCount(0);
-    await page.waitForTimeout(400);
+    await expect(popup.getByRole('button', { name: 'Remove friend', exact: true })).toHaveCount(0);
+    await popup.getByRole('button', { name: 'Manage friendship with Bob', exact: true }).click();
+    await expect(popup.getByRole('button', { name: 'Remove friend', exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('friends-popup.png') });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.keyboard.press('Escape');
     await expect(popup).toHaveCount(0);
     await page.reload();
@@ -111,7 +116,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test('failed friendship loads do not claim zero friends, and empty lists recover', async ({ page }) => {
+test('failed friendship loads do not claim zero friends, and empty lists lead to Explore', async ({ page }) => {
   const state = await setup(page);
   state.failReads = true;
   await page.goto('/');
@@ -122,5 +127,8 @@ test('failed friendship loads do not claim zero friends, and empty lists recover
   state.rows = [];
   await page.getByRole('button', { name: 'Retry loading friends', exact: true }).click();
   await page.getByRole('button', { name: 'View friends, 0 friends', exact: true }).click();
-  await expect(page.getByText('Your circle starts here', { exact: true })).toBeVisible();
+  await expect(page.getByText('No friends yet', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Find people in Explore', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Friends and requests', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Explore', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
