@@ -1671,22 +1671,10 @@ function ProfileScreen({
               style={({ pressed }) => [styles.profileNameButton, pressed && styles.pressed]}
             >
               <Text numberOfLines={1} style={styles.profileName}>{displayName}</Text>
+              {!previewMode ? <View style={styles.profileNamePen}><Pencil color={palette.white} size={11} strokeWidth={2.5} /></View> : null}
             </Pressable>
           )}
-          <View style={styles.profileModeRow}>
-            <Text style={styles.profileMode}>{previewMode ? 'PREVIEW ACCOUNT' : 'DISPLAY NAME'}</Text>
-            {!previewMode && !editingName ? (
-              <Pressable
-                accessibilityLabel="Edit display name"
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={() => { setNameDraft(savedDisplayName); setNameMessage(''); setEditingName(true); }}
-                style={({ pressed }) => [styles.profileNamePenButton, pressed && styles.pressed]}
-              >
-                <View style={styles.profileNamePen}><Pencil color={palette.white} size={11} strokeWidth={2.5} /></View>
-              </Pressable>
-            ) : null}
-          </View>
+          {previewMode ? <Text style={styles.profileMode}>PREVIEW ACCOUNT</Text> : null}
         </View>
         <ProfileFriends state={friendships} signedIn={Boolean(userId)} />
       </View>
@@ -1916,12 +1904,10 @@ const styles = StyleSheet.create({
   profilePhotoBadge: { position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15, backgroundColor: palette.red, borderWidth: 2, borderColor: palette.background, alignItems: 'center', justifyContent: 'center' },
   profilePhotoHint: { color: palette.muted, fontSize: 11, marginTop: -20, marginBottom: 28 },
   profileIdentityCopy: { alignItems: 'center', width: '100%', maxWidth: 320 },
-  profileNameButton: { alignItems: 'center', justifyContent: 'center', minHeight: 34, maxWidth: '100%' },
+  profileNameButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, maxWidth: '100%' },
   profileName: { color: palette.ink, fontSize: 22, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
-  profileNamePenButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  profileNamePen: { width: 21, height: 21, borderRadius: 11, backgroundColor: palette.red, alignItems: 'center', justifyContent: 'center' },
+  profileNamePen: { width: 21, height: 21, flexShrink: 0, borderRadius: 11, backgroundColor: palette.red, alignItems: 'center', justifyContent: 'center' },
   profileNameInput: { width: '100%', height: 44, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.white, paddingHorizontal: 10, color: palette.ink, fontSize: 16, textAlign: 'center' },
-  profileModeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, marginTop: 5 },
   profileMode: { color: palette.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1.1, textAlign: 'center' },
   nameMessage: { color: palette.muted, fontSize: 11, marginTop: 9 },
   nameActions: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 8 },
