@@ -8,19 +8,21 @@ export function DeviceMap({
   userCoordinate,
   recenterKey,
   communityLocations = [],
+  radiusMiles,
   title = 'Map centered on your location',
 }: {
   coordinate: DeviceCoordinates;
   userCoordinate?: DeviceCoordinates;
-  recenterKey: number;
+  recenterKey: string | number;
   communityLocations?: readonly CommunityMapLocation[];
+  radiusMiles?: number;
   title?: string;
 }) {
   return (
     <iframe
       key={recenterKey}
       title={title}
-      srcDoc={communityMapHtml(coordinate, communityLocations, userCoordinate)}
+      srcDoc={communityMapHtml(coordinate, communityLocations, userCoordinate, radiusMiles)}
       allowFullScreen
       style={styles.frame}
     />

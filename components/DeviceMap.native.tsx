@@ -8,19 +8,21 @@ export function DeviceMap({
   userCoordinate,
   recenterKey,
   communityLocations = [],
+  radiusMiles,
   title = 'Map centered on your location',
 }: {
   coordinate: DeviceCoordinates;
   userCoordinate?: DeviceCoordinates;
-  recenterKey: number;
+  recenterKey: string | number;
   communityLocations?: readonly CommunityMapLocation[];
+  radiusMiles?: number;
   title?: string;
 }) {
   return (
     <WebView
       key={recenterKey}
       accessibilityLabel={title}
-      source={{ html: communityMapHtml(coordinate, communityLocations, userCoordinate), baseUrl: 'https://www.openstreetmap.org' }}
+      source={{ html: communityMapHtml(coordinate, communityLocations, userCoordinate, radiusMiles), baseUrl: 'https://www.openstreetmap.org' }}
       style={{ flex: 1 }}
     />
   );

@@ -40,11 +40,12 @@ test('surfaces HTTP and invalid-coordinate responses', async () => {
   );
 });
 
-test('keeps the searched map center separate from the user marker and community pins', () => {
+test('keeps the searched center separate from user location and fits the selected radius', () => {
   const html = communityMapHtml(
     { latitude: 40.4406, longitude: -79.9959 },
     [{ latitude: 40.45, longitude: -80.01 }],
     { latitude: 38.03, longitude: -78.48 },
+    5,
   );
   const match = html.match(/const mapData = (.+);/);
 
@@ -53,6 +54,8 @@ test('keeps the searched map center separate from the user marker and community 
     center: [40.4406, -79.9959],
     userLocation: [38.03, -78.48],
     communityPins: [[40.45, -80.01]],
+    radiusMiles: 5,
   });
-  assert.match(html, /setView\(mapData\.center, 11\)/);
+  assert.match(html, /map\.fitBounds\(radiusCircle\.getBounds\(\)/);
+  assert.match(html, /mapData\.radiusMiles \* 1609\.344/);
 });

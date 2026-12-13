@@ -14,7 +14,8 @@ async function openApp(
   page: Page,
   context: BrowserContext,
   mapLocations: Array<{ latitude: number; longitude: number }> = [],
-) {
+): Promise<(locations: Array<{ latitude: number; longitude: number }>) => void> {
+  let currentMapLocations = mapLocations;
   if (api) {
     const projectRef = new URL(api).hostname.split('.')[0];
     const payload = Buffer.from(JSON.stringify({ sub: userId, exp: 4102444800, role: 'authenticated' })).toString('base64url');
@@ -31,7 +32,11 @@ async function openApp(
     await page.route(`${api}/**`, route => {
       const requestUrl = route.request().url();
       const response = requestUrl.endsWith('/auth/v1/user') ? user
-        : requestUrl.includes('/rest/v1/report_map_locations') ? mapLocations
+        : requestUrl.includes('/rest/v1/rpc/get_map_zone_summary') ? {
+          report_count: currentMapLocations.length,
+          locations: currentMapLocations,
+          leaders: currentMapLocations.length ? [{ display_name: 'Maya Chen', verified_kills: 8 }] : [],
+        }
           : [];
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify(response) });
     });
@@ -41,6 +46,7 @@ async function openApp(
     await page.getByText('Preview the app', { exact: true }).click();
   }
   await expect(page.getByRole('tab', { name: 'Sightings', exact: true })).toBeVisible();
+  return locations => { currentMapLocations = locations; };
 }
 
 test('Map follows Sightings and centers/recenters the web map from device location', async ({ page, context }) => {
@@ -61,6 +67,9 @@ test('Map follows Sightings and centers/recenters the web map from device locati
   const map = page.getByTitle('Map centered on your location');
   await expect(map).toBeVisible();
   await expect(map).toHaveAttribute('srcdoc', /"center":\[37\.7749,-122\.4194\]/);
+  await expect(map).toHaveAttribute('srcdoc', /"radiusMiles":5/);
+  await page.getByRole('button', { name: '1 mile radius' }).click();
+  await expect(map).toHaveAttribute('srcdoc', /"radiusMiles":1/);
 
   const originalMap = await map.elementHandle();
   if (!originalMap) throw new Error('The map frame did not render.');
@@ -79,10 +88,31 @@ test('Map renders opted-in approximate community locations as separate pins', as
   await mapTab.click();
   const map = page.getByTitle('Map centered on your location');
   await expect(map).toHaveAttribute('srcdoc', /"communityPins":\[\[37\.78,-122\.41\]\]/);
-  await expect(page.getByText('1 approximate community photo location')).toBeVisible();
+  await expect(page.getByText('1 within 5 miles', { exact: true })).toBeVisible();
+  await expect(page.getByText('Maya Chen · 8 verified kills', { exact: true })).toBeVisible();
   const mapContent = page.frameLocator('iframe[title="Map centered on your location"]');
   await expect(mapContent.locator('#map')).toHaveAttribute('data-community-pin-count', '1');
+  await expect(mapContent.locator('#map')).toHaveAttribute('data-radius-miles', '5');
   await expect(mapContent.locator('canvas.leaflet-zoom-animated')).toBeVisible();
+});
+
+test('Map refreshes area counts and Local Star while open', async ({ page, context }) => {
+  test.skip(!api, 'Supabase is not configured for the browser test.');
+  await page.clock.install({ time: new Date() });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 37.7749, longitude: -122.4194 });
+  const setMapLocations = await openApp(page, context, [{ latitude: 37.78, longitude: -122.41 }]);
+
+  await page.getByRole('tab', { name: 'Map', exact: true }).click();
+  await expect(page.getByText('1 within 5 miles', { exact: true })).toBeVisible();
+  setMapLocations([
+    { latitude: 37.78, longitude: -122.41 },
+    { latitude: 37.76, longitude: -122.42 },
+  ]);
+  await page.clock.fastForward(60_000);
+
+  await expect(page.getByText('2 within 5 miles', { exact: true })).toBeVisible();
+  await expect(page.getByText('Maya Chen · 8 verified kills', { exact: true })).toBeVisible();
 });
 
 test('Map explains when location permission is denied and offers a retry', async ({ page, context }) => {

@@ -66,5 +66,10 @@ RLS restricts reads to visible community reports and writes occur only through
 `submit_report_with_approximate_location`. The migration removes the earlier
 private EXIF/device metadata table and RPC. Apply the migrations before testing
 uploads against Supabase. The main Map tab loads authenticated community pins
-and renders them as red dots; the device location remains the blue center marker.
-Map tiles and Leaflet assets are supplied by OpenStreetMap and unpkg.
+inside a selectable 1-, 5-, 10- or 25-mile radius; the device location remains
+the blue marker. Its area count includes shared report dots in active workflow
+states, while Local Star lists co-leaders by all-time verified kills from
+published reports without changing the profile badge rule. Apply
+`supabase/migrations/20261212000000_map_zone_summary.sql` separately to provide
+the authenticated area summary RPC. Map tiles and Leaflet assets are supplied by
+OpenStreetMap and unpkg.

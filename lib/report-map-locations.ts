@@ -1,14 +1,22 @@
 import { supabase } from './supabase';
-import { parseCommunityMapLocations } from './community-map-locations';
-import type { CommunityMapLocation } from './community-map-locations';
+import { parseMapZoneSummary } from './map-zone-summary';
+import type { DeviceCoordinates } from '../hooks/useDeviceLocation';
+import type { MapRadiusMiles, MapZoneSummary } from './map-zone-summary';
 
-export async function loadCommunityMapLocations(): Promise<CommunityMapLocation[]> {
+export { mapRadiusOptions } from './map-zone-summary';
+export type { MapRadiusMiles, MapZoneSummary } from './map-zone-summary';
+
+export async function loadMapZoneSummary(
+  center: DeviceCoordinates,
+  radiusMiles: MapRadiusMiles,
+): Promise<MapZoneSummary> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
-  const { data, error } = await supabase.from('report_map_locations')
-    .select('latitude, longitude')
-    .order('created_at', { ascending: false })
-    .limit(1000);
+  const { data, error } = await supabase.rpc('get_map_zone_summary', {
+    p_latitude: center.latitude,
+    p_longitude: center.longitude,
+    p_radius_miles: radiusMiles,
+  });
   if (error) throw error;
-  return parseCommunityMapLocations(data);
+  return parseMapZoneSummary(data);
 }

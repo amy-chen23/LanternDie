@@ -23,6 +23,14 @@ They initialize the app client and are embedded in its bundle. Server credential
 must not be substituted for that key. Use the existing Auth provider/redirect
 configuration described in the [project README](../README.md#authentication-and-profiles).
 
+### Map radius summaries
+
+Apply only `migrations/20261212000000_map_zone_summary.sql` to enable map radius
+counts and local leaders. The authenticated `get_map_zone_summary` RPC returns
+shared active report pins inside the selected 1-, 5-, 10- or 25-mile radius,
+plus all-time verified-kill co-leaders from published reports in that area. The
+profile Local Star badge keeps its existing five-mile/latest-shared-pin rule.
+
 `report-photos` is private, JPEG-only, at most 5 MiB. `profile-photos` is separate.
 Report-photo reads follow accessible reports/ownership. Do not make buckets public
 as a workaround for missing UI images. The separate community-avatar policy
