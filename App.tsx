@@ -17,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { Text, TextInput, useAppFonts } from './lib/typography';
+import { defaultProfilePhoto } from './lib/default-profile-photo';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -1044,7 +1045,7 @@ function CommunityAuthor({ report }: { report: Report }) {
     <View style={styles.communityAuthorAvatar}>
       {photoUri && photoUri !== failedUri ? <Image source={{ uri: photoUri }} style={styles.communityAuthorPhoto}
         accessibilityLabel={`${report.author_name}'s profile photo`} onError={() => setFailedUri(photoUri)} />
-        : <Text style={styles.avatarText}>{report.author_name.trim().slice(0, 1).toUpperCase() || '?'}</Text>}
+        : <Image source={defaultProfilePhoto} style={styles.communityAuthorPhoto} accessibilityLabel={`${report.author_name}'s profile photo`} />}
     </View>
     <Text numberOfLines={1} style={[styles.emptyActivityTitle, styles.communityAuthorName]}>{report.author_name}</Text>
   </ProfileLink>;
@@ -1412,11 +1413,8 @@ function LeaderboardScreen({ previewMode, streak, creditVersion, badges }: { pre
           <ProfileLink key={`${period}-${entry.userId ?? entry.name}`}
             member={{ user_id: entry.userId ?? '', author_name: entry.name, author_photo_url: entry.avatarUrl }} style={styles.leaderboardRow}>
             <Text style={styles.leaderboardRank}>{String(index + 1).padStart(2, '0')}</Text>
-            {entry.avatarUrl ? (
-              <Image source={{ uri: entry.avatarUrl }} accessibilityLabel={`${entry.name}'s profile photo`} style={styles.leaderboardAvatar} />
-            ) : (
-              <View style={styles.leaderboardAvatar}><Text style={styles.leaderboardAvatarText}>{entry.initials}</Text></View>
-            )}
+            <Image source={entry.avatarUrl ? { uri: entry.avatarUrl } : defaultProfilePhoto}
+              accessibilityLabel={`${entry.name}'s profile photo`} style={styles.leaderboardAvatar} />
             <View style={styles.leaderboardDetails}>
               <Text numberOfLines={1} style={styles.leaderboardName}>{entry.name}</Text>
               {index === 0 ? (
@@ -1613,9 +1611,8 @@ function ProfileScreen({
           style={({ pressed }) => [styles.profilePhotoButton, pressed && styles.pressed, (previewMode || savingProfilePhoto) && styles.disabled]}
         >
           <View style={styles.profileAvatar}>
-            {profilePhotoUrl ? <Image source={{ uri: profilePhotoUrl }} style={styles.profileAvatarImage} /> : (
-              <Text style={styles.profileAvatarText}>{displayName.slice(0, 1).toUpperCase()}</Text>
-            )}
+            <Image source={profilePhotoUrl ? { uri: profilePhotoUrl } : defaultProfilePhoto}
+              accessibilityLabel={`${displayName}'s profile photo`} style={styles.profileAvatarImage} />
           </View>
           {!previewMode ? (
             <View style={styles.profilePhotoBadge}>
@@ -1778,7 +1775,6 @@ const styles = StyleSheet.create({
   previewButtonText: { color: palette.red, fontSize: 13, fontWeight: '800' },
   authFooter: { color: '#93988F', textAlign: 'center', fontSize: 9, fontWeight: '700', letterSpacing: 1.5, marginTop: 24 },
   pageContent: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 34 },
-  avatarText: { color: palette.red, fontSize: 15, fontWeight: '800' },
   previewBanner: { borderRadius: 8, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, backgroundColor: palette.paleRed, borderLeftWidth: 3, borderLeftColor: palette.red, paddingHorizontal: 11, paddingVertical: 9, marginBottom: 14 },
   previewBannerText: { color: palette.red, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
   previewBannerDetail: { color: '#555555', fontSize: 10, flexShrink: 1 },
@@ -1893,7 +1889,6 @@ const styles = StyleSheet.create({
   leaderboardRow: { borderRadius: 8, minHeight: 76, flexDirection: 'row', alignItems: 'center', backgroundColor: palette.paper, borderBottomWidth: 1, borderBottomColor: palette.line, paddingHorizontal: 11, gap: 9 },
   leaderboardRank: { width: 23, color: palette.red, fontSize: 17 },
   leaderboardAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F0F0F0', alignItems: 'center', justifyContent: 'center' },
-  leaderboardAvatarText: { color: palette.ink, fontSize: 12, fontWeight: '800' },
   leaderboardDetails: { flex: 1, minWidth: 0 },
   leaderboardName: { color: palette.ink, fontSize: 13, fontWeight: '700' },
   winnerBadge: { borderRadius: 8, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, backgroundColor: '#AAB07A', paddingHorizontal: 6, paddingVertical: 3, marginTop: 5 },
@@ -1910,7 +1905,6 @@ const styles = StyleSheet.create({
   profileIdentity: { alignItems: 'center', gap: 12, paddingVertical: 24, borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.line, marginBottom: 28 },
   profileAvatar: { width: 100, height: 100, borderRadius: 50, overflow: 'hidden', backgroundColor: palette.black, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   profileAvatarImage: { width: 100, height: 100 },
-  profileAvatarText: { color: palette.red, fontSize: 36, fontWeight: '700' },
   profilePhotoButton: { width: 112, height: 112 },
   profilePhotoBadge: { position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15, backgroundColor: palette.red, borderWidth: 2, borderColor: palette.background, alignItems: 'center', justifyContent: 'center' },
   profilePhotoHint: { color: palette.muted, fontSize: 11, marginTop: -20, marginBottom: 28 },

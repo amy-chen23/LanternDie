@@ -1,3 +1,4 @@
+import { defaultProfilePhoto } from '../lib/default-profile-photo';
 import { ProfileLink } from './ProfileLink';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -88,9 +89,8 @@ export function FriendRequestButton({ userId, otherId }: { userId: string; other
 
 function FriendIdentity({ row, onNavigate }: { row: FriendEntry; onNavigate?: () => void }) {
   return <ProfileLink member={row.member} onNavigate={onNavigate} style={styles.identity}>
-    {row.member.author_photo_url ? <Image source={{ uri: row.member.author_photo_url }}
+    <Image source={row.member.author_photo_url ? { uri: row.member.author_photo_url } : defaultProfilePhoto}
       accessibilityLabel={`${row.member.author_name}'s profile photo`} style={styles.avatar} />
-      : <View style={[styles.avatar, styles.avatarFallback]}><Text style={styles.avatarLetter}>{row.member.author_name.slice(0, 1).toUpperCase()}</Text></View>}
     <Text style={styles.name}>{row.member.author_name}</Text>
   </ProfileLink>;
 }
@@ -181,13 +181,11 @@ const styles = StyleSheet.create({
   friendList: { padding: 20, gap: 12 },
   friendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 8 },
   removeButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  avatarFallback: { backgroundColor: '#FDE8E9', alignItems: 'center', justifyContent: 'center' },
-  avatarLetter: { color: '#F72D33', fontSize: 15, fontWeight: '700' },
   emptyFriends: { alignItems: 'center', gap: 12, paddingVertical: 24 },
   emptyTitle: { color: '#111111', fontSize: 18, fontWeight: '700', textAlign: 'center' },
   emptyCopy: { color: '#696969', fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  section: { gap: 12, marginVertical: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  section: { alignItems: 'center', gap: 12, marginVertical: 12 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12 },
   friendActionButton: { width: 144, alignItems: 'center', flexShrink: 0 },
   requestSent: { fontStyle: 'italic' },
   button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: '#E2E2E2', borderRadius: 10, alignSelf: 'flex-start', backgroundColor: '#FFFFFF' },
