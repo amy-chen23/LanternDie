@@ -1,12 +1,15 @@
 import { ProfileLink } from './ProfileLink';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
+import { MessageCircle } from 'lucide-react-native';
 import { Text, TextInput } from '../lib/typography';
 import { addComment, cleanComment, deleteComment, loadComments, type PostComment } from '../lib/comments';
 
-export function PostComments({ reportId, userId, canComment }: {
-  reportId: string; userId: string | null; canComment: boolean;
+const palette = { muted: '#696969' };
+
+export function PostComments({ reportId, userId, canComment, actions }: {
+  reportId: string; userId: string | null; canComment: boolean; actions?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<PostComment[]>([]);
@@ -90,11 +93,14 @@ export function PostComments({ reportId, userId, canComment }: {
   }
 
   return <View style={styles.section}>
-    <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Hide comments' : 'Comments'}
-      accessibilityState={{ expanded: open, disabled: busy || loading }} disabled={busy || loading}
-      onPress={() => setOpen(value => !value)} style={styles.toggle}>
-      <Text style={styles.link}>{open ? 'Hide comments' : 'Comments'}</Text>
-    </Pressable>
+    <View style={styles.actionRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Hide comments' : 'Comments'}
+        accessibilityState={{ expanded: open, disabled: busy || loading }} disabled={busy || loading}
+        onPress={() => setOpen(value => !value)} style={[styles.toggle, styles.chatToggle, (busy || loading) && styles.disabled]}>
+        <MessageCircle size={20} color={palette.muted} strokeWidth={2} accessible={false} />
+      </Pressable>
+      {actions}
+    </View>
     {open ? <View style={styles.thread}>
       {!userId ? <Text style={styles.note}>Sign in to view and add comments.</Text> : <>
         <View style={styles.toolbar}>
@@ -135,7 +141,9 @@ export function PostComments({ reportId, userId, canComment }: {
 
 const styles = StyleSheet.create({
   section: { marginTop: 8 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   toggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  chatToggle: { minWidth: 44, alignItems: 'center' },
   link: { color: '#F72D33', fontSize: 12, fontWeight: '700' },
   thread: { borderTopWidth: 1, borderTopColor: '#E2E2E2', paddingTop: 12, gap: 12 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },

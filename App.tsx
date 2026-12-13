@@ -1117,7 +1117,6 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
   const [feedWidth, setFeedWidth] = useState(0);
   const availableCardWidth = feedWidth >= 664 ? (feedWidth - 24) / 2 : feedWidth;
   const cardWidth = feedWidth >= 664 ? availableCardWidth : '100%';
-  const inlineVotes = availableCardWidth >= 316;
   const [resultsReport, setResultsReport] = useState<Report | null>(null);
   const [menuReportId, setMenuReportId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -1157,7 +1156,7 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
   };
   return (<>
     <ScrollView contentContainerStyle={[styles.pageContent, styles.feedContent]} showsVerticalScrollIndicator={false}>
-      <PageHeader label="SIGHTINGS" action={
+      <PageHeader action={
           !previewMode ? <Pressable accessibilityRole="button" accessibilityLabel="Refresh feed"
             accessibilityState={{ disabled: loading, busy: loading }} disabled={loading} onPress={() => void onRefresh()}
             style={({ pressed }) => [styles.feedReloadButton, loading && styles.disabled, pressed && styles.pressed]}>
@@ -1221,7 +1220,7 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
               onPress={() => { setMenuReportId(current => current === report.id ? null : report.id); setConfirmDeleteId(null); }}
               style={styles.reportMenuButton}><Ellipsis size={22} color={palette.ink} /></Pressable> : null}
           </View>
-          <SightingBody report={report} userId={userId} inlineVotes={inlineVotes} votes={voteControls(report)} onOpenPhoto={() => setResultsReport(report)} />
+          <SightingBody report={report} userId={userId} votes={voteControls(report)} onOpenPhoto={() => setResultsReport(report)} />
           {report.user_id === userId ? <ReportIdentification report={report} actionsOnly /> : null}
           {editingReportId === report.id ? <View style={styles.editPanel}>
             <ReportFields details={editingDetails} onChange={onChangeEditingDetails} />
@@ -1265,8 +1264,6 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
         <Text style={styles.emptyActivityTitle}>{view === 'mine' ? (submissionFilter === 'all' ? 'No submissions yet' : submissionFilter === 'pending' ? 'No pending submissions' : `No submissions marked ${selectedStatusLabel}`) : 'The field is quiet'}</Text>
         <Text style={styles.emptyActivityCopy}>{view === 'mine' ? 'Your matching submissions will appear here. Tap + to add a photo and log a sighting.' : 'Detected lanternfly sightings will show up here.'}</Text>
       </View> : null}
-
-      <Text style={styles.pageFooter}>A COMMUNITY EFFORT FOR HEALTHIER HABITATS</Text>
     </ScrollView>
     <IdentificationResultsModal report={currentResultsReport} onClose={() => setResultsReport(null)} />
     {helpFilter !== null ? <Modal transparent animationType="fade" visible onRequestClose={() => setHelpFilter(null)}>
@@ -1333,7 +1330,7 @@ function LeaderboardScreen({ previewMode, streak, creditVersion, badges }: { pre
 
   return (
     <ScrollView contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
-      <PageHeader label="RANKINGS" action={!previewMode ? <Pressable accessibilityRole="button" accessibilityLabel="Refresh leaderboard"
+      <PageHeader action={!previewMode ? <Pressable accessibilityRole="button" accessibilityLabel="Refresh leaderboard"
         disabled={loadingRankings} onPress={() => setRankingRefresh(value => value + 1)} style={styles.feedReloadButton}>
         <RotateCw size={20} color={palette.red} />
       </Pressable> : null} />
@@ -1445,7 +1442,6 @@ function LeaderboardScreen({ previewMode, streak, creditVersion, badges }: { pre
         </View>
       </View>
       <AchievementBadges state={badges} previewMode={previewMode} compact />
-      <Text style={styles.pageFooter}>A COMMUNITY EFFORT FOR HEALTHIER HABITATS</Text>
     </ScrollView>
   );
 }
@@ -1601,7 +1597,7 @@ function ProfileScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.pageContent}>
-      <PageHeader label="PROFILE" />
+      <PageHeader />
       <View style={styles.profileIdentity}>
         <Pressable
           accessibilityLabel="Change profile picture"
@@ -1708,7 +1704,6 @@ function ProfileScreen({
       <Pressable onPress={onSignOut} style={styles.signOutButton}>
         <Text style={styles.signOutText}>Sign out</Text>
       </Pressable>
-      <Text style={styles.pageFooter}>LANTERNDIE  /  FIELD LOG  /  V 1.0</Text>
     </ScrollView>
   );
 }
@@ -1837,7 +1832,6 @@ const styles = StyleSheet.create({
   reportInputLabel: { color: palette.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginTop: 10, marginBottom: 6 },
   reportInput: { borderWidth: 1, borderColor: palette.line, backgroundColor: palette.white, color: palette.ink, paddingHorizontal: 10, minHeight: 42, fontSize: 14 },
   captionInput: { minHeight: 72, paddingTop: 10, textAlignVertical: 'top' },
-  pageFooter: { color: '#93988F', fontSize: 8, fontWeight: '700', letterSpacing: 1.1, textAlign: 'center', marginTop: 25 },
   sightingAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, minHeight: 44 },
   sightingStatus: { color: palette.muted, fontSize: 11, fontWeight: '700', marginVertical: 6 },
   sightingMenu: { top: 64, right: 16 },

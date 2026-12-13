@@ -4,6 +4,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } fro
 import { Text, TextInput } from '../lib/typography';
 import type { Report } from '../lib/reports';
 import { loadAdminReports } from '../lib/reports';
+import { formatObservationDate } from '../lib/observation-date';
 import { ReportIdentification } from './ReportIdentification';
 import { AdminModeration } from './AdminModeration';
 import { PageHeader } from './PageHeader';
@@ -36,7 +37,7 @@ export function AdminAccess({ userId, checkAccess, onModerated }: { userId: stri
     return () => { alive.current = false; version.current++; };
   }, [userId, all, filterId]);
   return <><ScrollView contentContainerStyle={styles.page}>
-    <PageHeader label="ADMIN" />
+    <PageHeader />
     <Text accessibilityRole="header" style={styles.title}>Report moderation</Text>
     <Text style={styles.note}>Review insects awaiting an alive/dead decision, missed detections, and failed photo checks. Lists show up to 10 reports; use an ID to find an older submission.</Text>
     <View style={styles.row}>
@@ -55,7 +56,7 @@ export function AdminAccess({ userId, checkAccess, onModerated }: { userId: stri
       {report.photo_url ? <Image accessibilityLabel="Submitted report photo" source={{ uri: report.photo_url }} style={styles.photo} resizeMode="contain" /> : <Text style={styles.note}>Photo unavailable.</Text>}
       <ProfileLink member={report}><Text style={styles.heading}>{report.author_name}</Text></ProfileLink>
       <Text style={styles.note}>{all || filterId ? report.workflow_status.replaceAll('_', ' ') : report.workflow_status === 'admin_review' ? 'Needs admin review' : 'Alive/dead decision needed'}</Text>
-      <Text style={styles.note}>Observed {report.observed_on}{report.place_name ? ` · ${report.place_name}` : ''}</Text>
+      <Text style={styles.note}>Observed {formatObservationDate(report.observed_on)}{report.place_name ? ` · ${report.place_name}` : ''}</Text>
       <ReportIdentification report={report} />
       <Pressable accessibilityRole="button" style={styles.button} onPress={() => setSelected(report)}><Text>Moderate report</Text></Pressable>
     </View>) : <Text style={styles.note}>No matching reports.</Text>}

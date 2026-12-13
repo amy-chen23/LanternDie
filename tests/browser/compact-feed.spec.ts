@@ -83,13 +83,13 @@ for (const width of [320, 390, 711, 712, 1440]) {
     await expect(upvote).toHaveCSS('height', '44px');
     const photoBounds = (await first.getByRole('button', { name: /Open photo/ }).boundingBox())!;
     const voteBounds = (await upvote.boundingBox())!;
-    if (expectedWidth >= 316) {
-      expect(voteBounds.y + voteBounds.height).toBeCloseTo(photoBounds.y + photoBounds.height, 1);
-      expect(voteBounds.x).toBeGreaterThanOrEqual(photoBounds.x + photoBounds.width);
-      expect((await first.boundingBox())!.height).toBeLessThanOrEqual(292);
-    } else {
-      expect(voteBounds.y).toBeGreaterThanOrEqual(photoBounds.y + photoBounds.height);
-    }
+    const comments = first.getByRole('button', { name: 'Comments', exact: true });
+    const commentBounds = (await comments.boundingBox())!;
+    const downvoteBounds = (await first.getByRole('button', { name: 'Downvote report' }).boundingBox())!;
+    expect(voteBounds.y).toBeGreaterThanOrEqual(photoBounds.y + photoBounds.height);
+    expect(voteBounds.y + voteBounds.height / 2).toBeCloseTo(commentBounds.y + commentBounds.height / 2, 1);
+    expect(downvoteBounds.y).toBeCloseTo(voteBounds.y, 1);
+    expect(voteBounds.x).toBeGreaterThanOrEqual(commentBounds.x + commentBounds.width);
     await expect.poll(async () => (await first.locator('[style*="background-image"]').last().boundingBox())!.width).toBeGreaterThan(144);
     await first.getByRole('button', { name: 'Open photo by Compact QA' }).click();
     await expect(page.getByText('PHOTO RESULTS', { exact: true })).toBeVisible();

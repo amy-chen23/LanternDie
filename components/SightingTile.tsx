@@ -2,6 +2,7 @@ import { memo, useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../lib/typography';
 import type { Report } from '../lib/reports';
+import { formatObservationDate } from '../lib/observation-date';
 import { lanternflyThumbnailFrame } from '../lib/thumbnail-crop';
 import { PostComments } from './PostComments';
 const palette = { background: '#F5F5F5', paper: '#FFFFFF', ink: '#111111', muted: '#696969', red: '#F72D33', paleRed: '#FDE8E9', line: '#E2E2E2', black: '#111111', white: '#FFFFFF' };
@@ -67,8 +68,8 @@ export function ReportVoteControls({ report, disabled = false, previewMode = fal
     </View>;
   }
 
-export function SightingBody({ report, inlineVotes, votes, onOpenPhoto, userId }: {
-  report: Report; inlineVotes: boolean; votes: ReactNode; onOpenPhoto: () => void; userId: string | null;
+export function SightingBody({ report, votes, onOpenPhoto, userId }: {
+  report: Report; votes: ReactNode; onOpenPhoto: () => void; userId: string | null;
 }) {
   return <>
           <View style={styles.communityBody}>
@@ -81,14 +82,12 @@ export function SightingBody({ report, inlineVotes, votes, onOpenPhoto, userId }
             <View style={styles.communityDetails}>
               <View>
                 {report.caption ? <FeedCaption caption={report.caption} /> : null}
-                <Text style={styles.emptyActivityCopy}>Observed {report.observed_on}{report.place_name ? ` · ${report.place_name}` : ''}</Text>
+                <Text style={styles.emptyActivityCopy}>Observed {formatObservationDate(report.observed_on)}{report.place_name ? ` · ${report.place_name}` : ''}</Text>
               </View>
-              {inlineVotes ? <View style={styles.inlineVoteSlot}>{votes}</View> : null}
             </View>
           </View>
-          {!inlineVotes ? <View style={styles.communityFooter}>{votes}</View> : null}
           <PostComments key={`${userId ?? 'preview'}:${report.id}`} reportId={report.id} userId={userId}
-            canComment={report.workflow_status === 'published'} />
+            canComment={report.workflow_status === 'published'} actions={votes} />
   </>;
 }
 
@@ -103,7 +102,7 @@ const styles = StyleSheet.create({
   captionToggle: { minHeight: 44, minWidth: 44, alignSelf: 'flex-start', justifyContent: 'center' },
   captionToggleText: { color: palette.red, fontSize: 12, fontWeight: '700' },
   actionRow: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
-  voteButton: { width: 44, height: 44, borderRadius: 19, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  voteButton: { width: 30, height: 30, borderRadius: 19, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
   voteButtonSelected: { borderColor: palette.red, backgroundColor: palette.paleRed },
   voteArrowSelected: { color: palette.red, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   voteArrow: { color: palette.ink, fontSize: 12, lineHeight: 18, fontWeight: '700' },
@@ -113,6 +112,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.82 },
   communityDetails: { flex: 1, minWidth: 0, minHeight: FEED_THUMBNAIL_SIZE, justifyContent: 'space-between' },
   emptyActivityCopy: { color: palette.muted, fontSize: 11, marginTop: 4 },
-  inlineVoteSlot: { marginTop: 8 },
-  communityFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 8 },
 });

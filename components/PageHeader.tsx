@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from '../lib/typography';
 
-export function PageHeader({ label, action }: { label: string; action?: ReactNode }) {
+export function PageHeader({ action }: { action?: ReactNode }) {
   return <View style={styles.header}>
     <View style={styles.brand}>
       <Image accessibilityLabel="LanternDie logo" source={require('../assets/logo.png')} resizeMode="contain" style={styles.logo} />
-      <Text style={styles.label}>LANTERNDIE  /  {label}</Text>
+      <Text style={styles.label}>LANTERNDIE</Text>
     </View>
     {action}
   </View>;
