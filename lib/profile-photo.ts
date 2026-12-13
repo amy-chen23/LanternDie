@@ -2,9 +2,12 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { decode } from 'base64-arraybuffer';
 import { supabase } from './supabase';
+import { createPagePhotoUrlLoader } from './report-photo-urls';
 
 const bucket = 'profile-photos';
 const maxBytes = 2 * 1024 * 1024;
+const profilePhotos = createPagePhotoUrlLoader();
+export const clearProfilePhotoUrls = profilePhotos.clear;
 
 function photoPath(userId: string) {
   return `${userId}/avatar.jpg`;
@@ -17,23 +20,18 @@ export async function loadProfilePhoto(userId: string): Promise<string | null> {
   if (listError) throw listError;
   if (!files?.some((file) => file.name === 'avatar.jpg')) return null;
 
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(photoPath(userId), 3600);
-  if (error) throw error;
-  return data.signedUrl;
+  return (await loadProfilePhotos([userId])).get(userId) ?? null;
 }
 
-// Sign each author's photo once per feed load. Missing photos must not block reports.
+// Reuse author photos for the page session. Missing photos must not block reports.
 export async function loadProfilePhotos(userIds: string[]): Promise<Map<string, string>> {
   const photos = new Map<string, string>();
   if (!supabase || !userIds.length) return photos;
   const paths = [...new Set(userIds)].map(photoPath);
   try {
-    const { data, error } = await supabase.storage.from(bucket).createSignedUrls(paths, 3600);
-    if (error) return photos;
-    for (const photo of data ?? []) {
-      if (!photo.error && photo.path && photo.signedUrl) {
-        photos.set(photo.path.split('/')[0], photo.signedUrl);
-      }
+    const urls = await profilePhotos.load(supabase.storage.from(bucket), paths);
+    for (const [path, photo] of urls) {
+      if (photo.url) photos.set(path.split('/')[0], photo.url);
     }
   } catch {
     // Keep the feed available when avatar storage is unavailable.
@@ -71,5 +69,7 @@ export async function saveProfilePhoto(userId: string, asset: ImagePickerAsset):
 
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 3600);
   if (error) throw error;
-  return `${data.signedUrl}&v=${Date.now()}`;
+  const url = `${data.signedUrl}&v=${Date.now()}`;
+  profilePhotos.set(path, url);
+  return url;
 }
