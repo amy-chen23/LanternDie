@@ -1,3 +1,5 @@
+export const failedSubmissionNotice = 'This submission was flagged by our background check. Possible reasons are an unavailable or unsupported photo, or a technical issue that prevented the photo checks from finishing.';
+
 export type WorkflowStatus = 'pending_detection' | 'pending_review' | 'admin_review' | 'published' | 'rejected';
 export type ProcessingStatus = {
   report_id: string;
@@ -15,7 +17,7 @@ export function reportProcessingMessage(workflow: WorkflowStatus, job: Processin
   if (job?.status === 'queued') return 'Photo uploaded. Checks start automatically—you can leave this screen.';
   if (job?.status === 'running') return 'Checking your photo automatically. You can leave this screen.';
   if (job?.status === 'retry') return 'Checks were interrupted. We will retry automatically.';
-  if (job?.status === 'failed') return 'Detection could not finish. You can retry after 15 minutes.';
+  if (job?.status === 'failed') return failedSubmissionNotice;
   if (workflow === 'admin_review') return 'Detection results are unavailable.';
   if (workflow === 'pending_review') return 'Lanternfly detection complete.';
   return 'Photo saved. Background checks are pending.';

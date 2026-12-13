@@ -85,14 +85,29 @@ test('no lanternfly detections show the existing no-detection result, without cl
   expect(state.classifierCalls).toEqual([]);
 });
 
-test('failed background detection retains its existing retry path without running another model', async ({ page }) => {
+test('failed background detection shows expandable details without offering retries', async ({ page }) => {
   test.skip(!api, 'Requires public Supabase URL; all hosted requests are intercepted.');
   const state = await setup(page); state.detectionStatus = 'failed'; state.failed = true;
   await openOwnerReports(page);
-  await page.getByRole('button', { name: 'Retry background checks', exact: true }).click();
-  await expect(page.getByText('2 lanternflies detected', { exact: true })).toHaveCount(0);
+  const toggle = page.getByRole('button', { name: 'Background Check Failed', exact: true });
+  const details = page.getByText(/This submission was flagged by our background check\. Possible reasons are/);
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(details).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(details).toBeVisible();
+  await toggle.click();
+  await expect(details).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Retry background checks/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Open photo by Detector QA' }).click();
-  await expect(page.getByRole('heading', { name: '2 lanternflies detected', exact: true })).toBeVisible();
-  expect(state.retries).toBe(1);
+  await expect(page.getByRole('heading', { name: 'Identification unavailable', exact: true })).toBeVisible();
+  await expect(page.getByText(/owner can retry|retry after 15 minutes/i)).toHaveCount(0);
+  const modalToggle = toggle.last();
+  await expect(modalToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(details).toHaveCount(0);
+  await modalToggle.click();
+  await expect(details).toBeVisible();
+  expect(state.retries).toBe(0);
   expect(state.classifierCalls).toEqual([]);
 });

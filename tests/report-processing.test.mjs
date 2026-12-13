@@ -17,3 +17,10 @@ test('poll only while durable background work remains', () => {
   assert.equal(hasPendingProcessing([{ status: 'running' }]), true);
   assert.equal(hasPendingProcessing([{ status: 'complete' }, { status: 'failed' }, { status: 'duplicate' }]), false);
 });
+
+test('failed checks explain possible causes without offering a manual retry', () => {
+  const message = reportProcessingMessage('pending_detection', { status: 'failed' });
+  assert.match(message, /This submission was flagged by our background check/);
+  assert.match(message, /Possible reasons are/);
+  assert.doesNotMatch(message, /retry/i);
+});
