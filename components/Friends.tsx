@@ -163,7 +163,6 @@ export function ProfileFriends({ state, signedIn, onFindPeople }: {
   }
 
   return <View style={styles.overview}>
-    <Text style={styles.overviewTitle}>Friends</Text>
     {!signedIn ? <Text style={styles.hint}>Sign in to add friends and receive requests.</Text> : !loaded ?
       <Pressable accessibilityRole="button" accessibilityLabel={error ? 'Retry loading friends' : 'Loading friends'}
         disabled={!error} onPress={() => void reload()} style={styles.textButton}>
@@ -175,8 +174,7 @@ export function ProfileFriends({ state, signedIn, onFindPeople }: {
         <Text style={styles.summaryCount}>{item.count}</Text><Text style={styles.summaryLabel}>{item.title}</Text>
       </Pressable>)}
     </View>}
-    {loaded && signedIn ? <Text style={styles.hint}>{incoming.length ? `${incoming.length} friend ${incoming.length === 1 ? 'request is' : 'requests are'} waiting for your response.`
-      : 'Open a member’s profile in Explore to add a friend.'}</Text> : null}
+    {loaded && signedIn && incoming.length > 0 ? <Text style={styles.hint}>{incoming.length} friend {incoming.length === 1 ? 'request is' : 'requests are'} waiting for your response.</Text> : null}
     {error && !open ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {open ? <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
@@ -231,12 +229,11 @@ export function ProfileFriends({ state, signedIn, onFindPeople }: {
 }
 
 const styles = StyleSheet.create({
-  overview: { width: '100%', maxWidth: 420, alignItems: 'center', gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#E2E2E2' },
-  overviewTitle: { color: '#111111', fontSize: 15, fontWeight: '700' },
-  summary: { width: '100%', flexDirection: 'row', gap: 8 },
-  summaryButton: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 72, borderRadius: 12, backgroundColor: '#F5F5F5', padding: 8 },
+  overview: { width: '100%', maxWidth: 360, alignItems: 'center', gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E2E2' },
+  summary: { width: '100%', flexDirection: 'row', gap: 6 },
+  summaryButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: 10, backgroundColor: '#F5F5F5', paddingHorizontal: 8, paddingVertical: 6 },
   requestHighlight: { backgroundColor: '#FDE8E9' },
-  summaryCount: { fontSize: 22, fontWeight: '700', color: '#111111' },
+  summaryCount: { fontSize: 16, fontWeight: '700', color: '#111111' },
   summaryLabel: { fontSize: 12, color: '#696969', fontWeight: '600' },
   profileAction: { width: '100%', maxWidth: 360, alignSelf: 'center', alignItems: 'center', gap: 10 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
