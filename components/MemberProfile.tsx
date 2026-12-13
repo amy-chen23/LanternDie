@@ -1,3 +1,4 @@
+import { defaultProfilePhoto } from '../lib/default-profile-photo';
 import { ProfileLink } from './ProfileLink';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
@@ -114,7 +115,7 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
           <View style={styles.identity}>
             {profile.photo && profile.photo !== failedPhoto ? <Image source={{ uri: profile.photo }} style={styles.avatar}
               accessibilityLabel={`${profile.name}'s profile photo`} onError={() => setFailedPhoto(profile.photo)} />
-              : <View style={[styles.avatar, styles.fallback]}><Text style={styles.initial}>{profile.name.trim().slice(0, 1).toUpperCase() || '?'}</Text></View>}
+              : <Image source={defaultProfilePhoto} style={styles.avatar} accessibilityLabel={`${profile.name}'s profile photo`} />}
             <Text style={styles.title}>{profile.name}</Text>
           </View>
           <FriendRequestButton key={`${viewerId}:${author.user_id}`} userId={viewerId} otherId={author.user_id} />
@@ -128,7 +129,7 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
               <ProfileLink member={{ user_id: author.user_id, author_name: profile.name, author_photo_url: profile.photo }} style={styles.authorRow}>
                 <View style={styles.smallAvatar}>
                   {profile.photo && profile.photo !== failedPhoto ? <Image source={{ uri: profile.photo }} style={styles.smallAvatarImage}
-                    onError={() => setFailedPhoto(profile.photo)} /> : <Text style={styles.smallInitial}>{profile.name.trim().slice(0, 1).toUpperCase() || '?'}</Text>}
+                    onError={() => setFailedPhoto(profile.photo)} /> : <Image source={defaultProfilePhoto} style={styles.smallAvatarImage} />}
                 </View>
                 <Text numberOfLines={1} style={styles.authorName}>{profile.name}</Text>
               </ProfileLink>
@@ -150,8 +151,6 @@ const styles = StyleSheet.create({
   buttonText: { color: '#F72D33', fontWeight: '700', fontSize: 16 },
   identity: { alignItems: 'center', gap: 16, paddingVertical: 20 },
   avatar: { width: 96, height: 96, borderRadius: 48 },
-  fallback: { backgroundColor: '#FDE8E9', justifyContent: 'center', alignItems: 'center' },
-  initial: { fontSize: 36, color: '#111111' },
   title: { fontSize: 28, fontWeight: '700', color: '#111111', textAlign: 'center' },
   heading: { fontSize: 13, fontWeight: '700', letterSpacing: 1.5, color: '#696969' },
   grid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 24 },
@@ -159,7 +158,6 @@ const styles = StyleSheet.create({
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, minHeight: 44 },
   smallAvatar: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', backgroundColor: '#FDE8E9', alignItems: 'center', justifyContent: 'center' },
   smallAvatarImage: { width: 32, height: 32 },
-  smallInitial: { color: '#F72D33', fontWeight: '700', fontSize: 12 },
   authorName: { color: '#111111', fontSize: 14, fontWeight: '700', flex: 1 },
   voteError: { color: '#F72D33', fontSize: 14 },
   copy: { fontSize: 16, color: '#111111', lineHeight: 24 },

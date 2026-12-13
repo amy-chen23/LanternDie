@@ -7,7 +7,8 @@ const alice = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const bob = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 type Relationship = { id: string; requester_id: string; recipient_id: string; status: string };
 
-test('two members send, cancel, decline, accept, view friends and remove a friendship', async ({ browser }) => {
+for (const width of [390, 1440]) {
+test(`two members manage friendships with centered controls at ${width}px`, async ({ browser }) => {
   test.skip(!api, 'Requires public Supabase URL; all Auth/REST is mocked.');
   let relationships: Relationship[] = [];
   let nextId = 1;
@@ -61,20 +62,29 @@ test('two members send, cancel, decline, accept, view friends and remove a frien
     });
     await page.goto('/');
   }
-  const aliceContext = await browser.newContext();
-  const bobContext = await browser.newContext();
+  const aliceContext = await browser.newContext({ viewport: { width, height: 900 } });
+  const bobContext = await browser.newContext({ viewport: { width, height: 900 } });
   try {
     const a = await aliceContext.newPage(), b = await bobContext.newPage();
     await setup(a, alice);
+    const feedAvatar = a.getByRole('img', { name: "Bob's profile photo", exact: true });
+    await expect(feedAvatar).toHaveAttribute('src', /default-profile/);
+    await expect.poll(() => feedAvatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(340);
     await a.getByRole('button', { name: "View Bob's profile", exact: true }).click();
     await a.getByRole('button', { name: 'Add friend', exact: true }).click({ trial: true });
     const addBounds = (await a.getByRole('button', { name: 'Add friend', exact: true }).boundingBox())!;
+    expect(addBounds.x + addBounds.width / 2).toBeCloseTo(width / 2, 1);
+    const memberAvatar = a.getByTestId(`member-profile-${bob}`).getByRole('img', { name: "Bob's profile photo", exact: true });
+    await expect(memberAvatar).toHaveAttribute('src', /default-profile/);
     await a.getByRole('button', { name: 'Add friend', exact: true }).click();
     const sent = a.getByText('Request sent', { exact: true });
     await expect(sent).toBeVisible();
     await expect(sent).toHaveCSS('font-style', 'italic');
     const cancelBounds = (await a.getByRole('button', { name: 'Cancel request', exact: true }).boundingBox())!;
-    expect(cancelBounds).toEqual(addBounds);
+    expect(cancelBounds.width).toBe(addBounds.width);
+    expect(cancelBounds.y).toBe(addBounds.y);
+    const sentBounds = (await sent.boundingBox())!;
+    expect((cancelBounds.x + sentBounds.x + sentBounds.width) / 2).toBeCloseTo(width / 2, 1);
     expect((await sent.boundingBox())!.x).toBeGreaterThanOrEqual(cancelBounds.x + cancelBounds.width);
     await a.getByRole('button', { name: 'Cancel request', exact: true }).click();
     await expect(a.getByRole('button', { name: 'Add friend', exact: true })).toBeVisible();
@@ -117,3 +127,4 @@ test('two members send, cancel, decline, accept, view friends and remove a frien
     await bobContext.close();
   }
 });
+}
