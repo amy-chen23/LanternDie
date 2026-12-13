@@ -148,6 +148,51 @@ test('upload errors retain the draft, and a successful retry celebrates and open
   expect(uploads).toBe(2);
 });
 
+test('manual location is saved as a tag and becomes a rounded pin only with sharing enabled', async ({ page }) => {
+  await openApp(page);
+  const geocodingQueries: string[] = [];
+  await page.route(/^https:\/\/nominatim\.openstreetmap\.org\/search\?/, route => {
+    geocodingQueries.push(new URL(route.request().url()).searchParams.get('q') ?? '');
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify([{ lat: '40.4415', lon: '-79.9876', display_name: 'Schenley Park, Pittsburgh, PA' }]),
+    });
+  });
+  await page.route(`${api}/storage/v1/object/report-photos/**`, route =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ Key: 'fixture.jpg' }) }));
+  const submittedLocations: Record<string, unknown>[] = [];
+  await page.route(`${api}/rest/v1/rpc/submit_report_with_approximate_location`, route => {
+    submittedLocations.push(route.request().postDataJSON());
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify('33333333-3333-3333-3333-333333333333') });
+  });
+
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add a photo', exact: true }).click();
+  await (await picker).setFiles(photo);
+  const dialog = page.getByRole('dialog', { name: 'Log a lanternfly' });
+  const locationTag = dialog.getByRole('textbox', { name: 'Manual location' });
+  await locationTag.fill('Schenley Park, Pittsburgh, PA');
+  const shareSwitch = dialog.getByRole('switch', { name: 'Share approximate location on the community map' });
+  await expect(shareSwitch).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Find manual location' }).click();
+  await expect(dialog.getByText(/Address found/)).toBeVisible();
+  await expect(shareSwitch).not.toBeChecked();
+  await shareSwitch.click();
+  await expect(shareSwitch).toBeChecked();
+  await expect(page.getByTitle('Approximate public map pin preview')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Submit report' }).click();
+  await expect(page.getByRole('dialog', { name: 'Photo uploaded successfully' })).toBeVisible();
+
+  expect(geocodingQueries).toEqual(['Schenley Park, Pittsburgh, PA']);
+  expect(submittedLocations).toHaveLength(1);
+  expect(submittedLocations[0]).toMatchObject({
+    p_place_name: 'Schenley Park, Pittsburgh, PA',
+    p_latitude: 40.44,
+    p_longitude: -79.99,
+    p_share_approximate: true,
+  });
+});
+
 for (const dismiss of ['close button', 'Escape'] as const) {
 test(`a report without a map pin celebrates and dismisses with ${dismiss}`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: dismiss === 'close button' ? 390 : 1440, height: 844 });
@@ -164,6 +209,7 @@ test(`a report without a map pin celebrates and dismisses with ${dismiss}`, asyn
   await page.getByRole('button', { name: 'Add a photo', exact: true }).click();
   await (await picker).setFiles(photo);
   const dialog = page.getByRole('dialog', { name: 'Log a lanternfly' });
+  await dialog.getByRole('textbox', { name: 'Manual location' }).fill('Pittsburgh, PA');
   await expect(dialog.getByRole('switch', { name: 'Share approximate location on the community map' })).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Submit report' }).click();
   await expect(dialog).toHaveCount(0);
@@ -179,6 +225,7 @@ test(`a report without a map pin celebrates and dismisses with ${dismiss}`, asyn
   else await success.getByRole('button', { name: 'Close upload success popup' }).click();
   await expect(success).toHaveCount(0);
   expect(submittedLocation).toMatchObject({
+    p_place_name: 'Pittsburgh, PA',
     p_share_approximate: false,
     p_latitude: null,
     p_longitude: null,

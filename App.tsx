@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -40,6 +40,7 @@ import UserRound from 'lucide-react-native/icons/user-round';
 import { deleteOwnedReport } from './lib/report-deletion';
 import { loadReports, loadPublicReports, loadReportEngagement, setReportVote, submitReport, updateReportDetails, type Report, type ReportDetails } from './lib/reports';
 import { approximateCoordinates, type ApproximateCoordinates } from './lib/approximate-location';
+import { searchMapLocation } from './lib/map-location-search';
 import { matchesSubmissionFilter, type SubmissionFilter } from './lib/submission-filters';
 import { clearProfilePhotoUrls, loadProfilePhoto, saveProfilePhoto } from './lib/profile-photo';
 import { clearReportPhotoUrls } from './lib/report-photo-urls';
@@ -156,6 +157,10 @@ export default function App() {
   const [shareApproximateLocation, setShareApproximateLocation] = useState(false);
   const [requestingUploadLocation, setRequestingUploadLocation] = useState(false);
   const [uploadLocationError, setUploadLocationError] = useState('');
+  const [manualMapLocation, setManualMapLocation] = useState<{ query: string; coordinates: ApproximateCoordinates } | null>(null);
+  const [manualLocationMessage, setManualLocationMessage] = useState('');
+  const [manualLocationError, setManualLocationError] = useState('');
+  const [findingManualLocation, setFindingManualLocation] = useState(false);
   const pickingPhoto = useRef(false);
   const photoSelectionRequest = useRef(0);
   const uploadInFlight = useRef(false);
@@ -356,6 +361,9 @@ export default function App() {
         setApproximateMapLocation(null);
         setShareApproximateLocation(false);
         setUploadLocationError('');
+        setManualMapLocation(null);
+        setManualLocationMessage('');
+        setManualLocationError('');
       }
     } catch (error) {
       Alert.alert('Could not choose photo', error instanceof Error ? error.message : 'Please try again.');
@@ -375,6 +383,18 @@ export default function App() {
     setRequestingUploadLocation(true);
     setUploadLocationError('');
     try {
+      const manualQuery = reportDetails.place_name.trim();
+      if (manualQuery) {
+        setFindingManualLocation(true);
+        const manualLocation = manualMapLocation?.query === manualQuery
+          ? manualMapLocation
+          : await resolveManualMapLocation(manualQuery);
+        setManualMapLocation(manualLocation);
+        setApproximateMapLocation(manualLocation.coordinates);
+        setShareApproximateLocation(true);
+        setManualLocationMessage('This rounded address is selected for your map pin.');
+        return;
+      }
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== Location.PermissionStatus.GRANTED) {
         setUploadLocationError('Location permission was denied. This report can still be submitted without a map pin.');
@@ -386,10 +406,68 @@ export default function App() {
     } catch (error) {
       setShareApproximateLocation(false);
       setApproximateMapLocation(null);
-      setUploadLocationError(error instanceof Error ? `Could not prepare an approximate map pin: ${error.message}` : 'Could not prepare an approximate map pin.');
+      setUploadLocationError(error instanceof Error ? error.message : 'Could not prepare an approximate map pin.');
     } finally {
+      setFindingManualLocation(false);
       setRequestingUploadLocation(false);
     }
+  }
+
+  async function resolveManualMapLocation(query: string) {
+    const result = await searchMapLocation(query);
+    if (!result) {
+      throw new Error('No matching location found. Try a nearby place or a more specific address.');
+    }
+    return {
+      query,
+      coordinates: approximateCoordinates(result.latitude, result.longitude),
+    };
+  }
+
+  async function findManualLocation() {
+    const query = reportDetails.place_name.trim();
+    if (!query) {
+      setManualLocationError('Enter an address, park, or general area first.');
+      setManualLocationMessage('');
+      return;
+    }
+    if (!photoAsset || previewMode || uploadInFlight.current || requestingUploadLocation) return;
+    setRequestingUploadLocation(true);
+    setFindingManualLocation(true);
+    setManualLocationError('');
+    setManualLocationMessage('');
+    try {
+      const manualLocation = await resolveManualMapLocation(query);
+      setManualMapLocation(manualLocation);
+      if (shareApproximateLocation) {
+        setApproximateMapLocation(manualLocation.coordinates);
+        setManualLocationMessage('This rounded address is selected for your map pin.');
+      } else {
+        setManualLocationMessage('Address found. Turn on approximate sharing above to include its rounded map pin.');
+      }
+    } catch (error) {
+      setManualLocationError(error instanceof Error ? error.message : 'Could not find that location.');
+    } finally {
+      setFindingManualLocation(false);
+      setRequestingUploadLocation(false);
+    }
+  }
+
+  function changeReportDetails(details: ReportDetails) {
+    const previousPlace = reportDetails.place_name.trim();
+    const nextPlace = details.place_name.trim();
+    if (previousPlace !== nextPlace) {
+      const changedSelectedAddress = shareApproximateLocation && manualMapLocation?.query === previousPlace;
+      setManualMapLocation(null);
+      setManualLocationMessage('');
+      setManualLocationError('');
+      if (changedSelectedAddress) {
+        setApproximateMapLocation(null);
+        setShareApproximateLocation(false);
+        setUploadLocationError('The marked address changed. Turn sharing back on to update the map pin.');
+      }
+    }
+    setReportDetails(details);
   }
 
   async function saveReport() {
@@ -407,6 +485,9 @@ export default function App() {
         setApproximateMapLocation(null);
         setShareApproximateLocation(false);
         setUploadLocationError('');
+        setManualMapLocation(null);
+        setManualLocationMessage('');
+        setManualLocationError('');
         // The database already enqueued detection. No inference runs on this device.
         openMySubmissions();
         void refreshReports(userId, true);
@@ -428,6 +509,9 @@ export default function App() {
     setApproximateMapLocation(null);
     setShareApproximateLocation(false);
     setUploadLocationError('');
+    setManualMapLocation(null);
+    setManualLocationMessage('');
+    setManualLocationError('');
     setUploadError('');
   }
 
@@ -565,6 +649,9 @@ export default function App() {
     setApproximateMapLocation(null);
     setShareApproximateLocation(false);
     setUploadLocationError('');
+    setManualMapLocation(null);
+    setManualLocationMessage('');
+    setManualLocationError('');
     setReportDetails(newReportDetails());
     setEditingReportId(null);
     setReports([]);
@@ -672,9 +759,11 @@ export default function App() {
         {photoAsset ? <ReportUploadDialog
           previewMode={previewMode} photoUri={photoAsset.uri} reportDetails={reportDetails}
           approximateLocation={approximateMapLocation} shareApproximateLocation={shareApproximateLocation}
-          locationError={uploadLocationError}
+          locationError={uploadLocationError} manualLocationMessage={manualLocationMessage}
+          manualLocationError={manualLocationError} findingManualLocation={findingManualLocation}
           requestingLocation={requestingUploadLocation}
-          onChangeReportDetails={setReportDetails} reportError={uploadError} savingReport={savingReport}
+          onChangeReportDetails={changeReportDetails} onFindManualLocation={findManualLocation}
+          reportError={uploadError} savingReport={savingReport}
           onToggleShareApproximate={setApproximateLocationSharing}
           onChoosePhoto={choosePhoto} onSubmitReport={saveReport} onCancelReportUpload={cancelReportUpload}
         /> : null}
@@ -908,13 +997,16 @@ function AuthScreen({ onPreview }: { onPreview: () => void }) {
 
 function ReportUploadDialog({
   previewMode, photoUri, reportDetails, approximateLocation, shareApproximateLocation, locationError, requestingLocation,
-  onChangeReportDetails, reportError, savingReport, onToggleShareApproximate,
+  manualLocationMessage, manualLocationError, findingManualLocation,
+  onChangeReportDetails, onFindManualLocation, reportError, savingReport, onToggleShareApproximate,
   onChoosePhoto, onSubmitReport, onCancelReportUpload,
 }: {
   previewMode: boolean; photoUri: string; reportDetails: ReportDetails;
   approximateLocation: ApproximateCoordinates | null; shareApproximateLocation: boolean;
-  locationError: string; requestingLocation: boolean;
+  locationError: string; requestingLocation: boolean; manualLocationMessage: string;
+  manualLocationError: string; findingManualLocation: boolean;
   onChangeReportDetails: (details: ReportDetails) => void; reportError: string; savingReport: boolean;
+  onFindManualLocation: () => void;
   onToggleShareApproximate: (share: boolean) => void;
   onChoosePhoto: () => void; onSubmitReport: () => void; onCancelReportUpload: () => void;
 }) {
@@ -961,35 +1053,77 @@ function ReportUploadDialog({
           {photoUri ? (
             <>
               {!previewMode ? <>
-                <ReportFields details={reportDetails} onChange={onChangeReportDetails} />
-                <View style={styles.uploadLocationPanel}>
-                  <View style={styles.locationShareRow}>
-                    <View style={styles.locationShareCopy}>
-                      <Text style={styles.uploadLocationTitle}>Share approximate location on the community map</Text>
+                <ReportFields details={reportDetails} onChange={onChangeReportDetails}>
+                  <View style={styles.locationSharePanel}>
+                    <View style={styles.locationShareRow}>
+                      <View style={styles.locationShareCopy}>
+                        <Text style={styles.uploadLocationTitle}>Share approximate location on the community map</Text>
+                        <Text style={styles.uploadLocationCopy}>
+                          Off by default. If you enter a manual location below, its rounded pin is used when sharing is on; otherwise we use your device location. You can post without a pin.
+                        </Text>
+                      </View>
+                      <Switch
+                        accessibilityLabel="Share approximate location on the community map"
+                        disabled={requestingLocation || savingReport}
+                        value={shareApproximateLocation}
+                        onValueChange={onToggleShareApproximate}
+                      />
+                    </View>
+                    {requestingLocation ? <View style={styles.locationLoading}>
+                      <ActivityIndicator color={palette.red} />
                       <Text style={styles.uploadLocationCopy}>
-                        Off by default. If enabled, we use your current device location and round it to about 1.1 km. Photo location metadata is not read or shared. You can post without a pin.
+                        {findingManualLocation ? 'Finding your marked address…' : 'Getting a location fix for your approximate pin…'}
                       </Text>
-                    </View>
-                    <Switch
-                      accessibilityLabel="Share approximate location on the community map"
-                      disabled={requestingLocation || savingReport}
-                      value={shareApproximateLocation}
-                      onValueChange={onToggleShareApproximate}
-                    />
+                    </View> : null}
+                    {shareApproximateLocation && approximateLocation ? <>
+                      <Text style={styles.uploadLocationCopy}>
+                        Preview: only this rounded location will be shared with the community map.
+                      </Text>
+                      <View style={styles.locationPreviewMap}>
+                        <DeviceMap coordinate={approximateLocation} recenterKey={0} title="Approximate public map pin preview" />
+                      </View>
+                    </> : null}
+                    {locationError ? <Text accessibilityRole="alert" style={styles.locationError}>{locationError}</Text> : null}
                   </View>
-                  {requestingLocation ? <View style={styles.locationLoading}>
-                    <ActivityIndicator color={palette.red} />
-                    <Text style={styles.uploadLocationCopy}>Getting a location fix for your approximate pin…</Text>
-                  </View> : null}
-                  {shareApproximateLocation && approximateLocation ? <>
-                    <Text style={styles.uploadLocationCopy}>
-                      Preview: only this rounded location will be shared with the community map.
+                </ReportFields>
+                <View style={styles.manualLocationPanel}>
+                  <Text style={styles.manualLocationTitle}>MARK LOCATION MANUALLY · OPTIONAL</Text>
+                  <Text style={styles.manualLocationCopy}>
+                    Add a city, park, address, or landmark as a visible tag on your post. Use Find address to choose it for the approximate map pin; the pin is shared only when the switch above is on.
+                  </Text>
+                  <TextInput
+                    accessibilityLabel="Manual location"
+                    value={reportDetails.place_name}
+                    onChangeText={place_name => onChangeReportDetails({ ...reportDetails, place_name })}
+                    onSubmitEditing={() => { void onFindManualLocation(); }}
+                    returnKeyType="search"
+                    placeholder="City, park, address, or landmark"
+                    placeholderTextColor="#9AA098"
+                    maxLength={100}
+                    style={styles.reportInput}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Find manual location"
+                    disabled={requestingLocation || savingReport}
+                    onPress={onFindManualLocation}
+                    style={({ pressed }) => [
+                      styles.manualLocationButton,
+                      pressed && styles.pressed,
+                      (requestingLocation || savingReport) && styles.disabled,
+                    ]}
+                  >
+                    <Text style={styles.manualLocationButtonText}>
+                      {findingManualLocation ? 'Finding address…' : 'Find address'}
                     </Text>
-                    <View style={styles.locationPreviewMap}>
-                      <DeviceMap coordinate={approximateLocation} recenterKey={0} title="Approximate public map pin preview" />
-                    </View>
-                  </> : null}
-                  {locationError ? <Text accessibilityRole="alert" style={styles.locationError}>{locationError}</Text> : null}
+                  </Pressable>
+                  {shareApproximateLocation && reportDetails.place_name.trim() && !manualLocationMessage ? (
+                    <Text style={styles.manualLocationCopy}>
+                      The current map pin is still your device location. Find this address to use it instead.
+                    </Text>
+                  ) : null}
+                  {manualLocationMessage ? <Text style={styles.manualLocationMessage}>{manualLocationMessage}</Text> : null}
+                  {manualLocationError ? <Text accessibilityRole="alert" style={styles.locationError}>{manualLocationError}</Text> : null}
                 </View>
               </> : null}
               <View style={styles.reportUploadActions}>
@@ -1014,7 +1148,7 @@ function ReportUploadDialog({
             <Text style={styles.privacyGlyph}>i</Text>
             <Text style={styles.privacyText}>{previewMode
               ? 'This preview stays on your device; no location metadata is saved.'
-              : 'Photo GPS metadata is not read and is removed when the photo is re-encoded for upload. Device location is requested only if you opt in to a rounded community map pin.'}</Text>
+              : 'Photo GPS metadata is not read and is removed when the photo is re-encoded. A manual location tag is visible on the post. Map coordinates are shared only when you opt in and are rounded to an approximate location.'}</Text>
           </View>
 
         </ScrollView>
@@ -1023,14 +1157,18 @@ function ReportUploadDialog({
   </Modal>;
 }
 
-function ReportFields({ details, onChange }: { details: ReportDetails; onChange: (details: ReportDetails) => void }) {
+function ReportFields({ details, onChange, children, includeLocationField = false }: {
+  details: ReportDetails; onChange: (details: ReportDetails) => void; children?: ReactNode; includeLocationField?: boolean;
+}) {
   return <View style={styles.reportFields}>
     <Text style={styles.reportInputLabel}>OBSERVATION DATE · YYYY-MM-DD</Text>
     <TextInput accessibilityLabel="Observation date" value={details.observed_on} onChangeText={observed_on => onChange({ ...details, observed_on })}
       placeholder="YYYY-MM-DD" placeholderTextColor="#9AA098" style={styles.reportInput} autoCapitalize="none" />
-    <Text style={styles.reportInputLabel}>LOCATION · OPTIONAL</Text>
-    <TextInput accessibilityLabel="General location" value={details.place_name} onChangeText={place_name => onChange({ ...details, place_name })}
-      placeholder="City, park, or general area" placeholderTextColor="#9AA098" maxLength={100} style={styles.reportInput} />
+    {children ?? (includeLocationField ? <>
+      <Text style={styles.reportInputLabel}>LOCATION · OPTIONAL</Text>
+      <TextInput accessibilityLabel="General location" value={details.place_name} onChangeText={place_name => onChange({ ...details, place_name })}
+        placeholder="City, park, or general area" placeholderTextColor="#9AA098" maxLength={100} style={styles.reportInput} />
+    </> : null)}
     <Text style={styles.reportInputLabel}>CAPTION · OPTIONAL</Text>
     <TextInput accessibilityLabel="Report caption" value={details.caption} onChangeText={caption => onChange({ ...details, caption })}
       placeholder="Add context about the sighting" placeholderTextColor="#9AA098" maxLength={280} multiline style={[styles.reportInput, styles.captionInput]} />
@@ -1223,7 +1361,7 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
           <SightingBody report={report} userId={userId} votes={voteControls(report)} onOpenPhoto={() => setResultsReport(report)} />
           {report.user_id === userId ? <ReportIdentification report={report} actionsOnly /> : null}
           {editingReportId === report.id ? <View style={styles.editPanel}>
-            <ReportFields details={editingDetails} onChange={onChangeEditingDetails} />
+            <ReportFields details={editingDetails} onChange={onChangeEditingDetails} includeLocationField />
             <Pressable accessibilityRole="button" disabled={reportBusy} onPress={onSaveEditedReport} style={[styles.primaryButton, reportBusy && styles.disabled]}>
               <Text style={styles.primaryButtonText}>{savingReport ? 'Saving...' : 'Save details'}</Text>
             </Pressable>
@@ -1821,14 +1959,20 @@ const styles = StyleSheet.create({
   deleteActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 },
   editPanel: { padding: 12 },
   reportFields: { borderRadius: 16, padding: 12, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line, marginVertical: 10 },
-  uploadLocationPanel: { borderRadius: 12, padding: 12, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line, marginBottom: 10 },
+  locationSharePanel: { paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.line, marginVertical: 10 },
   uploadLocationTitle: { color: palette.ink, fontSize: 11, fontWeight: '800' },
   uploadLocationCopy: { color: palette.muted, fontSize: 11, lineHeight: 16, marginTop: 6 },
-  locationShareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: palette.line, marginTop: 12, paddingTop: 12 },
+  locationShareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   locationShareCopy: { flex: 1 },
   locationLoading: { alignItems: 'center', gap: 6, paddingVertical: 12 },
   locationPreviewMap: { height: 150, overflow: 'hidden', borderRadius: 8, backgroundColor: '#E8E8E8', marginTop: 8 },
   locationError: { color: '#B4232A', fontSize: 11, lineHeight: 16, marginTop: 8 },
+  manualLocationPanel: { borderRadius: 12, padding: 12, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line, marginBottom: 10 },
+  manualLocationTitle: { color: palette.ink, fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
+  manualLocationCopy: { color: palette.muted, fontSize: 11, lineHeight: 16, marginTop: 6 },
+  manualLocationButton: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 40, borderWidth: 1, borderColor: palette.red, borderRadius: 8, paddingHorizontal: 12, marginTop: 8 },
+  manualLocationButtonText: { color: palette.red, fontSize: 12, fontWeight: '700' },
+  manualLocationMessage: { color: palette.muted, fontSize: 11, lineHeight: 16, marginTop: 8 },
   reportInputLabel: { color: palette.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginTop: 10, marginBottom: 6 },
   reportInput: { borderWidth: 1, borderColor: palette.line, backgroundColor: palette.white, color: palette.ink, paddingHorizontal: 10, minHeight: 42, fontSize: 14 },
   captionInput: { minHeight: 72, paddingTop: 10, textAlignVertical: 'top' },
