@@ -31,7 +31,7 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
   const generation = useRef(0);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const submissionsY = useRef(0);
-  const availableCardWidth = feedWidth >= 664 ? (feedWidth - 24) / 2 : feedWidth;
+  const availableCardWidth = feedWidth >= 664 ? (feedWidth - 12) / 2 : feedWidth;
   const cardWidth = feedWidth >= 664 ? availableCardWidth : '100%';
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export function MemberProfile({ author, viewerId, onClose, backLabel = 'Back to 
                 </View>
                 <Text numberOfLines={1} style={styles.authorName}>{profile.name}</Text>
               </ProfileLink>
-              <SightingBody report={report} userId={viewerId} inlineVotes={availableCardWidth >= 316} onOpenPhoto={() => setResultsReport(report)}
+              <SightingBody report={report} userId={viewerId} onOpenPhoto={() => setResultsReport(report)}
                 votes={<ReportVoteControls report={report} disabled={voting} onVote={(item, value) => void vote(item, value)} />} />
             </View>)}
           </View>
@@ -153,9 +153,9 @@ const styles = StyleSheet.create({
   avatar: { width: 96, height: 96, borderRadius: 48 },
   title: { fontSize: 28, fontWeight: '700', color: '#111111', textAlign: 'center' },
   heading: { fontSize: 13, fontWeight: '700', letterSpacing: 1.5, color: '#696969' },
-  grid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 24 },
+  grid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   card: { backgroundColor: '#FFFFFF', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: '#E2E2E2' },
-  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, minHeight: 44 },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4, minHeight: 44 },
   smallAvatar: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', backgroundColor: '#FDE8E9', alignItems: 'center', justifyContent: 'center' },
   smallAvatarImage: { width: 32, height: 32 },
   authorName: { color: '#111111', fontSize: 14, fontWeight: '700', flex: 1 },

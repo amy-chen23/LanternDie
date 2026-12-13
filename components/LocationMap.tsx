@@ -95,7 +95,7 @@ export function LocationMap({
 
   return (
     <View style={styles.screen}>
-      <PageHeader label="MAP" action={
+      <PageHeader action={
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={coordinates ? 'Recenter map' : 'Try location again'}
