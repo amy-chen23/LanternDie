@@ -2,7 +2,7 @@ import { ProfileLink } from './ProfileLink';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { MessageCircle } from 'lucide-react-native';
+import MessageCircle from 'lucide-react-native/icons/message-circle';
 import { Text, TextInput } from '../lib/typography';
 import { addComment, cleanComment, deleteComment, loadComments, type PostComment } from '../lib/comments';
 
