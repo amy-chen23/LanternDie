@@ -40,7 +40,8 @@ import { deleteOwnedReport } from './lib/report-deletion';
 import { loadReports, loadPublicReports, loadReportEngagement, setReportVote, submitReport, updateReportDetails, type Report, type ReportDetails } from './lib/reports';
 import { approximateCoordinates, type ApproximateCoordinates } from './lib/approximate-location';
 import { matchesSubmissionFilter, type SubmissionFilter } from './lib/submission-filters';
-import { loadProfilePhoto, saveProfilePhoto } from './lib/profile-photo';
+import { clearProfilePhotoUrls, loadProfilePhoto, saveProfilePhoto } from './lib/profile-photo';
+import { clearReportPhotoUrls } from './lib/report-photo-urls';
 import { loadLeaderboard, type LeaderboardEntry, type LeaderboardPeriod } from './lib/leaderboard';
 import { supabase } from './lib/supabase';
 import { hasPendingProcessing } from './lib/report-processing';
@@ -207,6 +208,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    clearReportPhotoUrls();
+    clearProfilePhotoUrls();
     setUploadSuccess(null);
     setFeaturedSubmissionId(null);
     setReports([]);
