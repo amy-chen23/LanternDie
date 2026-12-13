@@ -140,7 +140,7 @@ export function PostComments({ reportId, userId, canComment, actions }: {
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: 8 },
+  section: { marginTop: 4 },
   actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   toggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   chatToggle: { minWidth: 44, alignItems: 'center' },

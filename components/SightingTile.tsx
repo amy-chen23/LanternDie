@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   voteArrowSelected: { color: palette.red, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   voteArrow: { color: palette.ink, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   communityScore: { color: palette.ink, fontSize: 14, fontWeight: '800', textAlign: 'center', minWidth: 30 },
-  communityBody: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  communityBody: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   communityPhotoContainer: { width: FEED_THUMBNAIL_SIZE, height: FEED_THUMBNAIL_SIZE, flexShrink: 0, borderRadius: 8, overflow: 'hidden', backgroundColor: palette.background },
   pressed: { opacity: 0.82 },
   communityDetails: { flex: 1, minWidth: 0, minHeight: FEED_THUMBNAIL_SIZE, justifyContent: 'space-between' },

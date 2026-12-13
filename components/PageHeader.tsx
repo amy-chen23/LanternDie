@@ -13,7 +13,7 @@ export function PageHeader({ action }: { action?: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 48, height: 48 },
   label: { flexShrink: 1, color: '#696969', fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },

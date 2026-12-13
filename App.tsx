@@ -1115,7 +1115,7 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
     return () => clearInterval(timer);
   }, [previewMode]);
   const [feedWidth, setFeedWidth] = useState(0);
-  const availableCardWidth = feedWidth >= 664 ? (feedWidth - 24) / 2 : feedWidth;
+  const availableCardWidth = feedWidth >= 664 ? (feedWidth - 12) / 2 : feedWidth;
   const cardWidth = feedWidth >= 664 ? availableCardWidth : '100%';
   const [resultsReport, setResultsReport] = useState<Report | null>(null);
   const [menuReportId, setMenuReportId] = useState<string | null>(null);
@@ -1832,7 +1832,7 @@ const styles = StyleSheet.create({
   reportInputLabel: { color: palette.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginTop: 10, marginBottom: 6 },
   reportInput: { borderWidth: 1, borderColor: palette.line, backgroundColor: palette.white, color: palette.ink, paddingHorizontal: 10, minHeight: 42, fontSize: 14 },
   captionInput: { minHeight: 72, paddingTop: 10, textAlignVertical: 'top' },
-  sightingAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, minHeight: 44 },
+  sightingAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4, minHeight: 44 },
   sightingStatus: { color: palette.muted, fontSize: 11, fontWeight: '700', marginVertical: 6 },
   sightingMenu: { top: 64, right: 16 },
   submissionFilters: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 16, zIndex: 20 },
@@ -1850,7 +1850,7 @@ const styles = StyleSheet.create({
   submissionHelpContent: { flexShrink: 1 },
   submissionHelpDescriptions: { gap: 12 },
   submissionGuideText: { color: palette.muted, fontSize: 12, lineHeight: 18 },
-  feedToolbar: { borderBottomWidth: 1, borderBottomColor: palette.line, marginBottom: 16 },
+  feedToolbar: { borderBottomWidth: 1, borderBottomColor: palette.line, marginBottom: 8 },
   feedTabs: { flexGrow: 1, flexDirection: 'row', gap: 12 },
   feedTab: { minHeight: 48, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
   feedTabSelected: { borderBottomColor: palette.red },
@@ -1860,8 +1860,8 @@ const styles = StyleSheet.create({
   rankingsDescription: { marginTop: 0, marginBottom: 23 },
   communityDescription: { color: palette.muted, fontSize: 14, lineHeight: 21, marginTop: 9, maxWidth: 320 },
   communityEmpty: { borderRadius: 16, minHeight: 146, padding: 18, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
-  feedContent: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 40 },
-  communityGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 24 },
+  feedContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
+  communityGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   communityCard: { borderRadius: 16, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line, padding: 16 },
   communityAuthor: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   communityAuthorAvatar: { width: 32, height: 32, borderRadius: 16, overflow: 'hidden', backgroundColor: palette.paleRed, alignItems: 'center', justifyContent: 'center' },

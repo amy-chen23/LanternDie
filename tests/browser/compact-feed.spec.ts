@@ -42,7 +42,7 @@ async function openFeed(page: Page) {
   await expect(page.getByTestId(`sighting-${ids[0]}`)).toBeVisible();
 }
 
-for (const width of [320, 390, 711, 712, 1440]) {
+for (const width of [320, 390, 695, 696, 1440]) {
   test(`compact feed preserves images, captions and actions at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await openFeed(page);
@@ -61,26 +61,26 @@ for (const width of [320, 390, 711, 712, 1440]) {
     await expect(page.getByRole('button', { name: /View identification results/ })).toHaveCount(0);
     const grid = page.getByTestId('feed-grid');
     const gridBounds = (await grid.boundingBox())!;
-    const twoColumns = width >= 712;
-    const expectedWidth = twoColumns ? (gridBounds.width - 24) / 2 : gridBounds.width;
+    const twoColumns = width >= 696;
+    const expectedWidth = twoColumns ? (gridBounds.width - 12) / 2 : gridBounds.width;
     await expect(first).toHaveCSS('width', `${expectedWidth}px`);
     await expect(first).toHaveCSS('padding', '16px');
-    await expect(grid).toHaveCSS('gap', '24px');
+    await expect(grid).toHaveCSS('gap', '12px');
     const firstBounds = (await first.boundingBox())!;
     const secondBounds = (await page.getByTestId(`sighting-${ids[1]}`).boundingBox())!;
     const thirdBounds = (await page.getByTestId(`sighting-${ids[2]}`).boundingBox())!;
     if (twoColumns) {
       expect(secondBounds.y).toBeCloseTo(firstBounds.y, 1);
-      expect(secondBounds.x - firstBounds.x - firstBounds.width).toBeCloseTo(24, 1);
-      expect(thirdBounds.y - Math.max(firstBounds.y + firstBounds.height, secondBounds.y + secondBounds.height)).toBeCloseTo(24, 1);
+      expect(secondBounds.x - firstBounds.x - firstBounds.width).toBeCloseTo(12, 1);
+      expect(thirdBounds.y - Math.max(firstBounds.y + firstBounds.height, secondBounds.y + secondBounds.height)).toBeCloseTo(12, 1);
     } else {
       expect(secondBounds.x).toBe(firstBounds.x);
-      expect(secondBounds.y - firstBounds.y - firstBounds.height).toBeCloseTo(24, 1);
+      expect(secondBounds.y - firstBounds.y - firstBounds.height).toBeCloseTo(12, 1);
     }
     await expect(page.getByTestId(`sighting-${ids[4]}`)).toHaveCSS('width', `${expectedWidth}px`);
     expect((await first.boundingBox())!.height).toBeLessThanOrEqual(352);
     const upvote = first.getByRole('button', { name: 'Upvote report' });
-    await expect(upvote).toHaveCSS('height', '44px');
+    await expect(upvote).toHaveCSS('height', '30px');
     const photoBounds = (await first.getByRole('button', { name: /Open photo/ }).boundingBox())!;
     const voteBounds = (await upvote.boundingBox())!;
     const comments = first.getByRole('button', { name: 'Comments', exact: true });
