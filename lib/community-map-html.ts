@@ -4,9 +4,11 @@ import type { CommunityMapLocation } from './community-map-locations';
 export function communityMapHtml(
   center: DeviceCoordinates,
   locations: readonly CommunityMapLocation[],
+  userLocation: DeviceCoordinates = center,
 ): string {
   const mapData = JSON.stringify({
     center: [center.latitude, center.longitude],
+    userLocation: [userLocation.latitude, userLocation.longitude],
     communityPins: locations.map(location => [location.latitude, location.longitude]),
   });
 
@@ -28,7 +30,7 @@ export function communityMapHtml(
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
     }).addTo(map);
-    L.circleMarker(mapData.center, {
+    L.circleMarker(mapData.userLocation, {
       radius: 8, color: '#FFFFFF', weight: 2, fillColor: '#2364D2', fillOpacity: 1
     }).addTo(map).bindPopup('Your location');
     for (const point of mapData.communityPins) {

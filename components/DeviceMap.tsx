@@ -5,11 +5,13 @@ import { communityMapHtml } from '../lib/community-map-html';
 
 export function DeviceMap({
   coordinate,
+  userCoordinate,
   recenterKey,
   communityLocations = [],
   title = 'Map centered on your location',
 }: {
   coordinate: DeviceCoordinates;
+  userCoordinate?: DeviceCoordinates;
   recenterKey: number;
   communityLocations?: readonly CommunityMapLocation[];
   title?: string;
@@ -18,7 +20,7 @@ export function DeviceMap({
     <iframe
       key={recenterKey}
       title={title}
-      srcDoc={communityMapHtml(coordinate, communityLocations)}
+      srcDoc={communityMapHtml(coordinate, communityLocations, userCoordinate)}
       allowFullScreen
       style={styles.frame}
     />

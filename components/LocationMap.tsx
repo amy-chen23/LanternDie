@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { PageHeader } from './PageHeader';
-import { Text } from '../lib/typography';
+import { Text, TextInput } from '../lib/typography';
 import { DeviceMap } from './DeviceMap';
 import type { DeviceCoordinates, DeviceLocationStatus } from '../hooks/useDeviceLocation';
 import { loadCommunityMapLocations } from '../lib/report-map-locations';
 import type { CommunityMapLocation } from '../lib/community-map-locations';
+import { searchMapLocation } from '../lib/map-location-search';
 
 export function LocationMap({
   coordinates,
@@ -26,6 +27,11 @@ export function LocationMap({
   const [pinsStatus, setPinsStatus] = useState<'loading' | 'ready' | 'error' | 'signed-out'>('loading');
   const [pinsError, setPinsError] = useState<string | null>(null);
   const [pinsRetry, setPinsRetry] = useState(0);
+  const [searchText, setSearchText] = useState('');
+  const [searchedLocation, setSearchedLocation] = useState<DeviceCoordinates | null>(null);
+  const [searchFeedback, setSearchFeedback] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -59,6 +65,33 @@ export function LocationMap({
           ? `Location unavailable. ${error}`
           : 'Location unavailable. Check your device settings and try again.'
       : 'Finding your current location…';
+  const mapCenter = searchedLocation ?? coordinates;
+
+  const submitSearch = async () => {
+    const query = searchText.trim();
+    if (!query) {
+      setSearchError('Enter a city or address to search.');
+      setSearchFeedback(null);
+      return;
+    }
+
+    setSearching(true);
+    setSearchError(null);
+    setSearchFeedback(null);
+    try {
+      const result = await searchMapLocation(query);
+      if (!result) {
+        setSearchError('No matching location found. Try a nearby city or a more specific address.');
+        return;
+      }
+      setSearchedLocation({ latitude: result.latitude, longitude: result.longitude });
+      setSearchFeedback(`Showing ${result.label}`);
+    } catch (cause) {
+      setSearchError(cause instanceof Error ? cause.message : 'Location search failed unexpectedly.');
+    } finally {
+      setSearching(false);
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -67,7 +100,13 @@ export function LocationMap({
           accessibilityRole="button"
           accessibilityLabel={coordinates ? 'Recenter map' : 'Try location again'}
           disabled={status === 'loading'}
-          onPress={recenter}
+          onPress={() => {
+            if (coordinates) {
+              setSearchedLocation(null);
+              setSearchFeedback(null);
+            }
+            recenter();
+          }}
           style={({ pressed }) => [styles.recenterButton, pressed && styles.pressed, status === 'loading' && styles.disabled]}
         >
           <Text style={styles.recenterText}>
@@ -75,12 +114,47 @@ export function LocationMap({
           </Text>
         </Pressable>
       } />
+      <View style={styles.searchRow}>
+        <TextInput
+          accessibilityLabel="Search map location"
+          placeholder="Search a city or address"
+          placeholderTextColor="#696969"
+          value={searchText}
+          onChangeText={setSearchText}
+          onSubmitEditing={() => { void submitSearch(); }}
+          returnKeyType="search"
+          autoCapitalize="words"
+          autoCorrect={false}
+          editable={!searching}
+          style={styles.searchInput}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go to searched location"
+          disabled={searching}
+          onPress={() => { void submitSearch(); }}
+          style={({ pressed }) => [styles.searchButton, pressed && styles.pressed, searching && styles.disabled]}
+        >
+          <Text style={styles.searchButtonText}>{searching ? 'Searching…' : 'Go'}</Text>
+        </Pressable>
+      </View>
+      {searchError || searchFeedback ? (
+        <Text accessibilityLiveRegion="polite" style={searchError ? styles.searchError : styles.searchFeedback}>
+          {searchError ?? searchFeedback}
+        </Text>
+      ) : null}
       {status !== 'ready' && coordinates ? (
         <Text accessibilityLiveRegion="polite" style={styles.notice}>{statusText}</Text>
       ) : null}
       <View style={styles.mapFrame}>
-        {coordinates ? (
-          <DeviceMap coordinate={coordinates} recenterKey={revision} communityLocations={communityLocations} />
+        {mapCenter ? (
+          <DeviceMap
+            coordinate={mapCenter}
+            userCoordinate={coordinates ?? undefined}
+            recenterKey={revision}
+            communityLocations={communityLocations}
+            title={searchedLocation ? 'Map centered on searched location' : 'Map centered on your location'}
+          />
         ) : (
           <View accessibilityLiveRegion="polite" style={styles.locationState}>
             {status === 'idle' || status === 'loading'
@@ -104,7 +178,7 @@ export function LocationMap({
               ? `Community pins could not be loaded: ${pinsError}`
               : pinsStatus === 'signed-out'
                 ? 'Sign in to see community pins.'
-                : `${communityLocations.length} approximate community photo location${communityLocations.length === 1 ? '' : 's'}.`}
+                : `${communityLocations.length} approximate community photo location${communityLocations.length === 1 ? '' : 's'} loaded; visible pins depend on the map area.`}
         </Text>
         {pinsStatus === 'error' ? (
           <Pressable
@@ -118,7 +192,7 @@ export function LocationMap({
         ) : null}
       </View>
       <Text style={styles.providerNotice}>
-        OpenStreetMap and unpkg provide map rendering. OpenStreetMap receives the map center; LanternDie does not save your map-view location.
+        OpenStreetMap and unpkg provide map rendering. Map searches are sent to OpenStreetMap Nominatim; OpenStreetMap receives the map center. LanternDie does not save your search or map-view location.
       </Text>
     </View>
   );
@@ -126,6 +200,12 @@ export function LocationMap({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 22, paddingTop: 18, paddingBottom: 12 },
+  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  searchInput: { flex: 1, minHeight: 44, borderWidth: 1, borderColor: '#D1D1D1', borderRadius: 8, paddingHorizontal: 12, color: '#111111', backgroundColor: '#FFFFFF', fontSize: 14 },
+  searchButton: { minHeight: 44, minWidth: 58, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#111111' },
+  searchButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  searchError: { color: '#B42318', fontSize: 12, lineHeight: 18, marginBottom: 8 },
+  searchFeedback: { color: '#696969', fontSize: 12, lineHeight: 18, marginBottom: 8 },
   recenterButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#111111' },
   recenterText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   pressed: { opacity: 0.82 },

@@ -57,6 +57,7 @@ test('Map follows Sightings and centers/recenters the web map from device locati
   const mapTab = page.getByRole('tab', { name: 'Map', exact: true });
   await mapTab.click();
   await expect(mapTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('textbox', { name: 'Search map location' })).toBeVisible();
   const map = page.getByTitle('Map centered on your location');
   await expect(map).toBeVisible();
   await expect(map).toHaveAttribute('srcdoc', /"center":\[37\.7749,-122\.4194\]/);
