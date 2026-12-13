@@ -1,10 +1,25 @@
 import { useState } from 'react';
 import { reportDetectionSummary } from '../lib/detection-summary';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../lib/typography';
-import { identifyReport } from '../lib/identification';
 import type { Report } from '../lib/reports';
 import { photoCheckResult } from '../lib/photo-check-result';
+import { failedSubmissionNotice } from '../lib/report-processing';
+
+function FailedSubmissionNotice() {
+  const [expanded, setExpanded] = useState(false);
+  return <View style={styles.failureNotice}>
+    <Pressable accessibilityRole="button" aria-expanded={expanded}
+      onPress={() => setExpanded(current => !current)} style={styles.failureToggle}>
+      <Text style={styles.title}>Background Check Failed</Text>
+    </Pressable>
+    {expanded ? <Text style={styles.note}>{failedSubmissionNotice}</Text> : null}
+  </View>;
+}
+
+function hasFailedChecks(report: Report) {
+  return report.processing?.status === 'failed' || report.identification?.status === 'failed';
+}
 
 export function identificationActionLabel(report: Report): 'Results' | 'Processing' | 'Unavailable' {
   if (photoCheckResult(report)) return 'Results';
@@ -75,7 +90,7 @@ export function IdentificationResultsModal({ report, onClose, error }: {
           </Text>)}
           {identificationActionLabel(report) === 'Processing' ? <Text style={styles.note}>Photo checks are pending. Close these results and refresh the feed or report list for updates.</Text> : null}
           {error || result?.error_message ? <Text accessibilityRole="alert" style={styles.error}>{error || result?.error_message}</Text> : null}
-          {(!result || result.status === 'failed') && !photoResult ? <Text style={styles.note}>Results are not available yet. For technical failures, the report owner can retry checks from My submissions after 15 minutes.</Text> : null}
+          {hasFailedChecks(report) ? <FailedSubmissionNotice /> : !result && !photoResult ? <Text style={styles.note}>Results are not available yet.</Text> : null}
         </ScrollView>
         <Pressable accessibilityRole="button" onPress={onClose} style={styles.doneButton}><Text style={styles.doneText}>Done</Text></Pressable>
       </View>
@@ -83,14 +98,11 @@ export function IdentificationResultsModal({ report, onClose, error }: {
   </Modal>;
 }
 
-export function ReportIdentification({ report, onChanged, actionsOnly = false }: {
+export function ReportIdentification({ report, actionsOnly = false }: {
   report: Report;
-  onChanged?: () => Promise<void>;
   actionsOnly?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const result = report.identification;
   const complete = report.processing?.status !== 'duplicate' && report.workflow_status !== 'pending_detection'
     && (result?.status === 'detected' || result?.status === 'not_detected');
@@ -98,25 +110,8 @@ export function ReportIdentification({ report, onChanged, actionsOnly = false }:
   const title = identificationTitle(report);
   const photoResult = photoCheckResult(report);
 
-  async function retry() {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await identifyReport(report.id);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Identification failed. Please retry.');
-    } finally {
-      try {
-        await onChanged?.();
-      } catch {
-        setError('Could not refresh identification. Refresh your reports to try again.');
-      } finally { setBusy(false); }
-    }
-  }
-
-  const canRetry = report.processing?.status === 'failed' && onChanged;
-  if (actionsOnly && !canRetry && !error && !photoResult) return null;
+  const failed = hasFailedChecks(report);
+  if (actionsOnly && !failed && !photoResult) return null;
 
   return <View style={styles.section}>
     {actionsOnly && photoResult ? <>
@@ -127,15 +122,12 @@ export function ReportIdentification({ report, onChanged, actionsOnly = false }:
       <Text style={styles.note}>{photoResult.nextSteps}</Text>
     </> : null}
     {!actionsOnly ? <>
-      <Text accessibilityLiveRegion="polite" style={styles.title}>{busy ? 'Requesting retry…' : title}</Text>
+      <Text accessibilityLiveRegion="polite" style={styles.title}>{title}</Text>
       {report.caption ? <Text style={styles.note}>{report.caption}</Text> : null}
       {result?.status === 'failed' && result.error_message ? <Text style={styles.note}>{result.error_message}</Text> : null}
       {processing ? <Text style={styles.note}>Background processing continues after you leave this screen.</Text> : null}
     </> : null}
-    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    {canRetry ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void retry()} style={styles.action}>
-      {busy ? <ActivityIndicator color="#F72D33" /> : <Text style={styles.link}>{'Retry background checks'}</Text>}
-    </Pressable> : null}
+    {failed ? <FailedSubmissionNotice /> : null}
     {complete && !actionsOnly ? <>
       <Pressable accessibilityRole="button" onPress={() => setExpanded(true)} style={styles.action}>
         <Text style={styles.link}>View photo results</Text>
@@ -158,6 +150,8 @@ const styles = StyleSheet.create({
   doneButton: { minHeight: 48, margin: 20, marginTop: 8, backgroundColor: '#F72D33', alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
   doneText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
   section: { padding: 12, gap: 6, borderTopWidth: 1, borderTopColor: '#E2E2E2' },
+  failureNotice: { padding: 12, gap: 6, backgroundColor: '#FFF7E6', borderRadius: 8 },
+  failureToggle: { minHeight: 44, justifyContent: 'center' },
   resultSummary: { padding: 12, gap: 8, backgroundColor: '#F5F5F5', borderRadius: 10 },
   title: { fontSize: 13, fontWeight: '700', color: '#111111' },
   note: { fontSize: 12, lineHeight: 18, color: '#696969' },

@@ -639,10 +639,6 @@ export default function App() {
                 setEditingDetails({ observed_on: report.observed_on, place_name: report.place_name ?? '', caption: report.caption ?? '' });
               }}
               onSaveEditedReport={saveEditedReport} onCancelEdit={() => { setEditingReportId(null); setSubmissionActionError(''); }}
-              onIdentificationChanged={async () => {
-                await refreshReports(session?.user.id, true);
-                if (sightingsView !== 'mine') await refreshSightingsFeed(sightingsView, session?.user.id, true);
-              }}
               onRefresh={refreshActiveSightings} onVote={(report, value) => void changeVote(report, value)} />
           ) : screen === 'leaderboard' ? (
             <LeaderboardScreen previewMode={previewMode} streak={previewMode ? 0 : killStreak} creditVersion={killCreditVersion} badges={badgeProgress} />
@@ -1072,7 +1068,7 @@ const submissionGuidance: Record<SubmissionFilter, { title: string; descriptions
     descriptions: [
       'Photo saved → Lanternfly detection → Feed',
       'Detection runs in the background and interrupted checks retry automatically.',
-      'Detected sightings appear in the feed. If checks could not finish, you can retry after 15 minutes.',
+      'Detected sightings appear in the feed. Failed submissions show an FYI explaining possible reasons.',
     ],
   },
   earned: {
@@ -1093,7 +1089,7 @@ const submissionGuidance: Record<SubmissionFilter, { title: string; descriptions
 function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
   submissionFilter, onChangeSubmissionFilter, loading, error, actionError, busyId, userId, onRefresh,
   onVote, editingReportId, editingDetails, onChangeEditingDetails,
-  savingReport, deletingReportId, onDeleteReport, onEditReport, onSaveEditedReport, onCancelEdit, onIdentificationChanged,
+  savingReport, deletingReportId, onDeleteReport, onEditReport, onSaveEditedReport, onCancelEdit,
 }: {
   previewMode: boolean; reports: Report[]; myReports: Report[];
   view: SightingsView; onChangeView: (view: SightingsView) => void;
@@ -1103,7 +1099,7 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
   editingReportId: string | null; editingDetails: ReportDetails;
   onChangeEditingDetails: (details: ReportDetails) => void; savingReport: boolean; deletingReportId: string | null;
   onDeleteReport: (report: Report) => Promise<void>; onEditReport: (report: Report) => void;
-  onSaveEditedReport: () => void; onCancelEdit: () => void; onIdentificationChanged: () => Promise<void>;
+  onSaveEditedReport: () => void; onCancelEdit: () => void;
 }) {
   const latestRefresh = useRef(onRefresh);
   latestRefresh.current = onRefresh;
@@ -1225,7 +1221,7 @@ function CommunityScreen({ previewMode, reports, myReports, view, onChangeView,
               style={styles.reportMenuButton}><Ellipsis size={22} color={palette.ink} /></Pressable> : null}
           </View>
           <SightingBody report={report} userId={userId} inlineVotes={inlineVotes} votes={voteControls(report)} onOpenPhoto={() => setResultsReport(report)} />
-          {report.user_id === userId ? <ReportIdentification report={report} onChanged={onIdentificationChanged} actionsOnly /> : null}
+          {report.user_id === userId ? <ReportIdentification report={report} actionsOnly /> : null}
           {editingReportId === report.id ? <View style={styles.editPanel}>
             <ReportFields details={editingDetails} onChange={onChangeEditingDetails} />
             <Pressable accessibilityRole="button" disabled={reportBusy} onPress={onSaveEditedReport} style={[styles.primaryButton, reportBusy && styles.disabled]}>
