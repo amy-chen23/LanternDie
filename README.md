@@ -1,6 +1,6 @@
 # LanternDie
 
-LanternDie is a class project for documenting spotted lanternfly sightings and
+LanternDie is mobile-friendly web application for documenting spotted lanternfly sightings and
 encouraging community participation. Users submit photos for automated lanternfly
 detection, explore shared sightings on a map, interact with other members, and
 track their activity through rankings and achievements. The app uses Expo and
