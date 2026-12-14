@@ -131,11 +131,9 @@ services or native devices have been tested.
 
 ## Sources and generative AI usage
 
-**TODO: Replace Datasets and detection models with the Roboflow model.**
-
 | Source category | Source and link | How it was used |
 | --- | --- | --- |
-| Datasets and detection models | TODO: Dataset/model name and URL | TODO: Describe its role and provider |
+| Detection model | Meta SAM 3: Carion et al. (2026), [SAM 3: Segment Anything with Concepts](https://proceedings.iclr.cc/paper_files/paper/2026/hash/e0982cbc81401df3430ee1ff780dc7a2-Abstract-Conference.html) | Pretrained model accessed through Roboflow Workflows (`sam3/sam3_final`), prompted with adult, early nymph, and late nymph spotted lanternfly class names. The app displays counts and bounding boxes from its predictions. |
 | Generative AI | OpenAI Codex | Used throughout development to generate and revise code, assist with debugging, suggest implementation approaches, and draft documentation, including this README. |
 
 ## Supporting documentation
