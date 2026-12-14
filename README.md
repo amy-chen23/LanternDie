@@ -1,116 +1,119 @@
 # LanternDie
 
-LanternDie is an Expo app for spotted lanternfly sightings. Uploaded photos pass
-through the existing Roboflow detector and return counts and numbered boxes.
-Profile field points total upvotes minus downvotes across all of a member's
-posts, including private posts, and may be negative. Each active lanternfly
-bounding box in a successfully detected, published submission counts as one
-verified kill. Weekly and monthly leaderboards rank the sum of those kills,
-separately from social field points. The alive/dead classifier,
-approval tags and life-status review UI have been removed.
+LanternDie is a class project for documenting spotted lanternfly sightings and
+encouraging community participation. Users submit photos for automated lanternfly
+detection, explore shared sightings on a map, interact with other members, and
+track their activity through rankings and achievements. The app uses Expo and
+React Native to support web, iOS, and Android development.
 
-The box-based credit migration was applied on December 8, 2026, including
-recalculation of existing detected submissions. It replaces the November pause
-on new kill credits. No alive/dead label is required or changed. The app displays
-these box-based credits in profiles, rankings, streaks and badge progress.
-Current streaks count consecutive local upload dates with credited submissions;
-yesterday’s run stays current until the end of today, and multiple photos on
-one day count as one streak day.
-Start with [current documentation](docs/README.md).
+## Team members
+| Team member | Computing ID |
+| --- | --- |
+| Amy Chen | wxj6rz |
+| Elina Liu | bug4my |
+| Aaditi Parab | pmh3sz |
+| Heer Patel | yqj3km |
 
-## Local setup
+## App builds
 
-Use Node 22 (see [.node-version](.node-version)) and the locked dependencies:
+**Website:** [lanterndie.vercel.app](https://lanterndie.vercel.app/)
+
+The website requires no installation.
+
+## Usage instructions
+
+1. **Sign in.** Open the website and sign in to use persistent reports and social
+   features. Account and profile options are described below.
+2. **Log a sighting.** Select a lanternfly photo from Home, enter its observation
+   date and optional caption/place, and submit the report. Wait for the photo to
+   finish uploading and saving; detection then continues in the background.
+3. **View results.** Open the sighting's Results overlay to see the detected
+   lanternfly count and numbered bounding boxes. Published detections appear in
+   the feed. Duplicate photos and photos without detections are not published;
+   technical failures offer an owner retry.
+4. **Explore and interact.** Browse Explore or My submissions, filter sightings,
+   open member profiles, vote on published posts, and add comments. You can edit
+   or delete your own reports and delete your own comments.
+5. **Use the map.** View shared sightings within a selected radius and see local
+   leaders. When submitting a report, optional approximate location sharing uses
+   a manually searched place or a device location fix. Sharing is off by default,
+   and a report can be submitted without a map pin.
+6. **Track progress.** View weekly/monthly leaderboards and profile statistics,
+   including detection credits, current streak, best consecutive days, and badges
+   for reporting milestones and leading contributors.
+
+### Authentication and profiles
+
+Email/password sign-in is supported on the website and in Expo Go. Google OAuth
+sign-in uses the configured Supabase provider; its native callback requires a
+custom build rather than Expo Go. Sessions persist between app launches.
+
+My Profile lets members edit their public display name and profile picture,
+view achievements, and manage friendships. Open another member's profile to
+send a friend request; incoming requests can be accepted or declined. Friendship
+does not grant access to private reports. Sign-in emails are not displayed on
+sighting cards or member profiles.
+
+## How the app works
+
+- **Frontend:** Expo, React Native, and TypeScript provide the screens and upload
+  flow across web and mobile.
+- **Backend:** Supabase provides authentication, PostgreSQL data, private photo
+  storage, and a scheduled detection worker. The worker sends saved photos to
+  Roboflow and stores detection results; inference does not run on the device.
+- **Maps:** Leaflet and OpenStreetMap display sightings; Nominatim resolves manual
+  place searches. Shared pin coordinates are rounded to two decimal places.
+- **Privacy:** Report photos are re-encoded as JPEG to remove embedded metadata.
+  Photo access follows report visibility, and private reports and their comments
+  are hidden from other members. Approximate map sharing is optional.
+
+### Scoring and limitations
+
+**Field points** total upvotes minus downvotes across a member's posts, including
+private posts, and can be negative. Comments do not affect this total.
+
+**Verified Kills** is the app's name for detection-based credits: each active
+lanternfly bounding box in a successfully detected, published report counts as
+one credit. The detector does **not** confirm that an insect is dead. These
+credits determine weekly/monthly rankings and contribute to streaks and badges;
+social votes do not change them. Streaks count consecutive local upload dates
+with credited reports, with multiple reports on one day counting as one day.
+
+Detection requires working Supabase and Roboflow services and network access.
+Automated results can contain errors. Preview mode does not provide persistent
+reports or a live detection workflow. Native development support does not imply
+that a downloadable or device-tested native release is available.
+
+## Installation and local development
+
+Use Node 22 (see [.node-version](.node-version)) and npm. From the repository root:
 
 ```sh
 npm ci
 cp .env.example .env
+```
+
+Before starting the app, set `EXPO_PUBLIC_SUPABASE_URL` and
+`EXPO_PUBLIC_SUPABASE_ANON_KEY` in `.env` to the existing project's public client
+values. Never use a service-role key or server credentials in the frontend, and
+do not commit `.env`. Restart Expo after changing these values.
+
+```sh
 npm run web
 ```
 
-Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in `.env` to the
-existing project's public client values. Restart Expo after changing them.
-Never use a service-role key in the frontend. Without configuration, the sign-in
-screen offers a clearly labeled preview that does not persist reports.
+Without backend credentials, leave those variables unset or empty to access the
+labeled **Preview the app** option on the sign-in screen. The template's dummy
+values are not a working backend configuration.
 
-For Expo Go, run `npm run start` and scan the QR code on the same reachable network.
-If the phone cannot reach the development server, diagnose LAN access before
-changing app/model code. A development tunnel is an optional temporary transport.
-For custom native builds, use `npm run ios` or `npm run android` with the platform
-tooling installed. Rebuild old binaries to remove their unused native ONNX runtime.
+For mobile development, run `npm run start` and scan the QR code with Expo Go on
+the same reachable network. Custom native builds use `npm run ios` or
+`npm run android` and require the corresponding platform tooling.
 
-The configured shared Supabase project is real even when the UI runs locally.
-Use designated QA accounts/reports. Photos are normalized to JPEG and stored in
-private buckets. Background detection is durable after report creation; closing
-the screen before upload/save finishes is not a resumable upload.
-
-## Authentication and profiles
-
-Email/password authentication uses the existing Supabase Auth configuration and
-works in Expo Go and the website. Sessions persist with AsyncStorage. Display
-names are public and editable; sign-in email is not shown on sighting cards.
-Profile pictures use the separate private `profile-photos` bucket.
-
-Click a sighting author's name or photo to open their member profile; clicking
-yourself opens My Profile. Both views load field points when opened, with a
-retry action if loading fails. The total uses
-`supabase/migrations/20261115000000_profile_field_points.sql`, which must be
-applied separately if it is not already installed. Private post details and
-sign-in emails are not exposed on member profiles.
-
-My Profile shows a centered friend count beneath the display name. Tap it to
-open the current-friends popup, visit a friend's profile, or remove a friend.
-Incoming requests appear below the count with check/X controls to accept or
-decline. An exclamation badge on the My Profile tab indicates pending incoming
-requests. Counts, cards and the badge update after a confirmed response; the app
-also checks for changes every five minutes while active and when returning to it.
-On another member's profile, choose **Add friend** or cancel a sent request.
-Apply only `supabase/migrations/20261120000000_friendships.sql` in the existing
-Supabase project's SQL Editor before testing this feature. Requests and friends
-lists are visible only to their participants. Friendship does not grant access
-to private reports or sign-in emails.
-
-Profile badges now follow their descriptions. **First report** is permanently
-awarded after the first published, credited detection; existing qualifying
-members are backfilled. **Kill Streak** is permanently earned after five
-consecutive local upload days with credited sightings. Historical runs are
-checked when the profile supplies the device timezone. **Weekly Top Killer**
-and **Monthly Top Killer** follow the current leaders, including ties, using the
-leaderboard's UTC periods. **Local Star** follows the highest all-time credited
-score from public, shared sightings within five miles of the member's latest
-shared approximate map pin; a pin is required and tied local leaders qualify.
-No additional device-location permission is requested for badges. Permanent
-milestones stay earned if old posts are removed. **Best consecutive days** is a
-stored personal-best statistic directly below Verified Kills, replacing the
-Best Streak badge. Badges do not award extra kills or social field points.
-
-Each post has a **Comments** section on Explore and member profiles. Signed-in
-members can comment on published posts (up to 1,000 characters) and delete their
-own comments. Threads load on opening, newest first, with **Load more comments**
-and **Refresh comments** controls. Apply only
-`supabase/migrations/20261121000000_post_comments.sql` in the existing project's
-SQL Editor to enable comments. Access follows the post: making it private also
-hides its comments from other members. Comments do not affect field points.
-
-Google sign-in uses the provider configured in Supabase. Keep its OAuth client
-secret in Google/Supabase, never Expo public variables. Its Google callback is
-`https://<project-ref>.supabase.co/auth/v1/callback`. Supabase's redirect allowlist
-needs the actual website/local browser origin and `lanterndie://auth/callback` for
-native custom builds. Expo Go cannot test that custom-scheme OAuth return flow.
-Check cancellation, sign-out, account switching and restart/session persistence.
-
-## Detection and data
-
-The existing scheduled Supabase worker sends saved images to Roboflow. The app
-contains no Python/PyTorch/ONNX inference runtime. See
-[server setup](supabase/README.md), [background processing](docs/REPORT_PROCESSING_PIPELINE.md)
-and [database/storage](docs/REPORT_OVERHAUL_DATABASE.md).
-
-Do not run a blanket migration push: this checkout still contains unrelated,
-unapplied prototype drafts. The already-applied identification/social migration
-must be committed with its exact source. See [verified rollout](docs/IDENTIFICATION_SOCIAL_ONLY.md).
-Historical database records and original model/training sources are retained;
-offline experiments under `ml/` and unused prototypes are not app/deployment paths.
+A local frontend still reads and writes the configured shared Supabase database;
+use appropriate test data. This setup uses the existing backend, not a new local
+one. Do not bulk-apply migrations: the repository includes unapplied prototype
+drafts that require a separate reviewed setup plan.
 
 ## Validation
 
@@ -122,23 +125,19 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-For the full local browser matrix, install Chromium/WebKit/Firefox and run
-`npx playwright test --config playwright.qa.config.ts`. SQL fixtures require a
-separate disposable PostgreSQL database. Browser transport is mocked; the
-[QA handoff](docs/QA_RELEASE_HANDOFF.md) distinguishes local and hosted checks.
+Browser tests serve the exported web build, so build before running them. Their
+backend requests are mocked; passing them does not establish that the hosted
+services or native devices have been tested.
 
-## Existing website deployment
+## Sources and generative AI usage
 
-The existing Vercel project serves [lanterndie.vercel.app](https://lanterndie.vercel.app/).
-[vercel.json](vercel.json) runs `npm run build:web`, exports `dist` and uses the SPA
-rewrite. Public Supabase client values must be configured for the chosen environment;
-server/Roboflow/worker credentials must never be included in that static bundle.
+| Source category | Source and link | How it was used |
+| --- | --- | --- |
+| Detection model | Meta SAM 3: Carion et al. (2026), [SAM 3: Segment Anything with Concepts](https://proceedings.iclr.cc/paper_files/paper/2026/hash/e0982cbc81401df3430ee1ff780dc7a2-Abstract-Conference.html) | Pretrained model accessed through Roboflow Workflows (`sam3/sam3_final`), prompted with adult, early nymph, and late nymph spotted lanternfly class names. The app displays counts and bounding boxes from its predictions. |
+| Generative AI | OpenAI Codex | Used throughout development to generate and revise code, assist with debugging, suggest implementation approaches, and draft documentation, including this README. |
 
-The [mirror workflow](.github/workflows/mirror-public.yml) synchronizes all source
-branches to the same branch names in [the public mirror](https://github.com/amy-chen23/LanternDie).
-It runs on branch pushes, manual invocation and its schedule, including branch
-force-updates/deletions. Direct edits to mirror branches can be overwritten. The
-existing `PUBLIC_REPO_TOKEN` Actions secret authorizes mirror writes; never put
-its value in source or remote URLs. Vercel's production deployment follows main
-in that mirror, so a source main push can release the app. Review/approve the
-source selection before pushing; no new project or classifier service is needed.
+## Supporting documentation
+
+Optional technical detail: [documentation index](docs/README.md),
+[backend configuration](supabase/README.md), and
+[background detection pipeline](docs/REPORT_PROCESSING_PIPELINE.md).
